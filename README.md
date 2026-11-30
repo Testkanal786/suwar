@@ -7,7 +7,7 @@ Suwar spricht direkt vom Gerät mit der Nextcloud. Es gibt keinen eigenen Server
 
 Verbindliche Regeln in [`DESIGN.md`](DESIGN.md): Richtung „Stille Galerie“ (hell) mit „Nachthimmel“ als Darkmode, Schriften Fraunces und Inter (liegen in `fonts/`), fünf Farb-Tokens, Abstände auf 8-px-Skala, ein Eckenradius, keine Verläufe oder Schatten. Prüfstand: `node werkzeuge/pruefen/css-pruefen.js` und `python3 werkzeuge/pruefen/bilder.py`.
 
-## Was Suwar kann (Stand 0.1.11 – Stufe 1, Bausteine 1–6)
+## Was Suwar kann (Stand 0.1.12 – Stufe 1, Bausteine 1–6)
 
 - **Galerie** im Stil C: randloses Raster nach Tagen, Suche, Filter (Art, Bereich, Beleg, Personen, eigene Orte, Jahr, Monat), Schalter für Screenshots
 - **Kategorien** über einen Bauplan (`/Fotos/.fotoapp/kategorien.json`), in den Einstellungen erweiterbar, ohne neuen Code. Werte werden als Nextcloud-Tags gespeichert (`bereich:Privat`)
@@ -56,6 +56,8 @@ Update: Änderungen committen, `VERSION` in `sw.js` hochzählen, `git push`.
 | `js/standort.js` | entfernt GPS aus JPEG/HEIC (Exif, XMP) und Videos (ISO 6709), ohne die Bilddaten anzufassen |
 | `js/app.js` | Oberfläche |
 | `gast.html`, `js/gast.js` | Gästeseite. Die Dateiliste steckt komprimiert im Link (nach `#`), die Bilder kommen aus der öffentlichen Freigabe |
+| `js/symbole.js` | Symbole aus einem Satz (Lucide, nur die benötigten) |
+| `lib/` | Bibliotheken, lokal mitgeliefert (Lizenzen in `lib/lizenzen/`): PhotoSwipe 5 (Großansicht), @use-gesture (Ziehen der Blätter), Motion (Federn), Fuse.js (Suche mit Tippfehlern) |
 | `sw.js` | Offline-Start und Teilen-Ziel |
 
 Daten in der Nextcloud: `/Fotos/.fotoapp/kategorien.json` (Bauplan), `personen.json`, `status.json` (geprüft im Aufräum-Modus), `geteilt.json` (Links).
@@ -66,4 +68,5 @@ Daten in der Nextcloud: `/Fotos/.fotoapp/kategorien.json` (Bauplan), `personen.j
 node test/standort.test.js      # Standort-Entfernung
 node test/logo.test.js          # Logo: Zeiten nur aus der Gebete-Liste, nie Sonne und Mond zugleich
 python3 test/e2e.py             # ganzer Durchlauf im Browser gegen eine nachgebaute Nextcloud (test/mock-nextcloud.js)
+python3 test/gesten.py          # Touch-Gesten, Handygrößen 360/412 × 800 (Überlauf), Barrierefreiheit mit axe-core (test/vendor/)
 ```

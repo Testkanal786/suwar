@@ -62,7 +62,8 @@ h1, h2 { text-wrap: balance; }
 .himmel-kopf p { margin: 4px 0 0; }
 .gebetszeiten { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .gebetszeiten div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: var(--radius); background: var(--flaeche); }
-.gebetszeiten span { font-size: 12px; color: var(--leise); }
+/* --leise erreicht auf --flaeche nur 4,48 : 1 – kleine Schrift auf Flächen deshalb in --text */
+.gebetszeiten span { font-size: 12px; font-weight: 500; color: var(--text); }
 .gebetszeiten b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .himmel-logo { border: none; background: none; padding: 0; border-radius: var(--radius); flex: none; }
 .zaehler { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius); background: var(--akzent); color: var(--auf-akzent); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
@@ -90,7 +91,9 @@ h1, h2 { text-wrap: balance; }
 .kachel img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity var(--dauer-mittel) ease; }
 .kachel img.da { opacity: 1; }
 /* Ausnahme Bildschleier: nur auf Fotos (DESIGN.md 3) */
-.kachel .marke { position: absolute; right: 4px; bottom: 4px; display: flex; align-items: center; gap: 4px; padding: 0 8px; height: 18px; border-radius: var(--radius); background: rgba(0, 0, 0, .5); color: #FFFFFF; font-size: 12px; }
+.kachel .marke { position: absolute; right: 4px; bottom: 4px; display: flex; align-items: center; gap: 4px; padding: 0 8px; height: 18px; border-radius: var(--radius); background: rgba(0, 0, 0, .5); color: #FFFFFF; font-size: 12px; isolation: isolate; }
+/* Zweiter Bildschleier darunter: auf hellen Fotos reicht ein einzelner (Weiß auf Grau 3,9 : 1) nicht für lesbare Schrift */
+.kachel .marke::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--radius); background: rgba(0, 0, 0, .5); }
 .kachel .auswahl { position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; border-radius: var(--radius); border: 2px solid #FFFFFF; background: rgba(0, 0, 0, .5); }
 .kachel.gewaehlt { outline: 3px solid var(--akzent); outline-offset: -3px; }
 .kachel.gewaehlt .auswahl { background: var(--akzent); border-color: var(--akzent); }
@@ -125,7 +128,27 @@ label.feld { display: flex; flex-direction: column; gap: 8px; font-size: 13px; f
 .liste .wachsen { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .liste .klein { font-size: 13px; color: var(--leise); overflow-wrap: anywhere; }
 .haken { display: flex; align-items: center; gap: 8px; font-size: 15px; min-height: 48px; }
-.haken input { width: 24px; height: 24px; accent-color: var(--akzent); }
+.haken { justify-content: space-between; cursor: pointer; }
+/* Haken als Schalter im App-Stil statt der Systembox */
+.haken input { appearance: none; flex: none; position: relative; width: 48px; height: 32px; margin: 0; border-radius: var(--radius); background: var(--flaeche); border: 1px solid var(--linie); cursor: pointer; transition: background-color var(--dauer-kurz) ease; }
+.haken input::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: var(--radius); background: var(--leise); transition: transform var(--dauer-kurz) var(--kurve-standard), background-color var(--dauer-kurz) ease; }
+.haken input:checked { background: var(--akzent); border-color: var(--akzent); }
+.haken input:checked::after { transform: translateX(16px); background: var(--auf-akzent); }
+/* Ausklapplisten im App-Stil (Chrome/Edge ab 135); andere Browser zeigen die Systemliste */
+@supports (appearance: base-select) {
+  .feld select, .feld select::picker(select) { appearance: base-select; }
+  .feld select { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+  .feld select::picker-icon { color: var(--leise); transition: transform var(--dauer-kurz) var(--kurve-standard); }
+  .feld select:open::picker-icon { transform: rotate(180deg); }
+  .feld select::picker(select) { border: 1px solid var(--linie); border-radius: var(--radius); background: var(--grund); color: var(--text); padding: 8px; margin-top: 4px; max-height: 320px;
+    position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline;
+    opacity: 1; transform: none; transition: opacity var(--dauer-kurz) var(--kurve-standard), transform var(--dauer-kurz) var(--kurve-standard), overlay var(--dauer-kurz) allow-discrete, display var(--dauer-kurz) allow-discrete; }
+  @starting-style { .feld select::picker(select):popover-open { opacity: 0; transform: translateY(-8px); } }
+  .feld select option { min-height: 48px; padding: 0 16px; border-radius: var(--radius); font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .feld select option:hover, .feld select option:focus-visible { background: var(--flaeche); }
+  .feld select option:checked { font-weight: 600; }
+  .feld select option::checkmark { color: var(--akzent); }
+}
 .protokoll { font-family: var(--schrift-text); font-variant-numeric: tabular-nums; font-size: 12px; background: var(--flaeche); border-radius: var(--radius); padding: 8px 16px; max-height: 180px; overflow: auto; white-space: pre-wrap; }
 .fortschritt { height: 8px; border-radius: var(--radius); background: var(--flaeche); overflow: hidden; }
 .fortschritt > div { height: 100%; background: var(--akzent); width: 100%; transform-origin: left; transform: scaleX(0); transition: transform var(--dauer-mittel) var(--kurve-standard); }
@@ -137,40 +160,44 @@ code { background: var(--flaeche); padding: 0 4px; border-radius: var(--radius);
 .schleier { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 /* Die Abdunklung liegt auf einer eigenen Ebene, damit nur sie überblendet und das Blatt deckend bleibt */
 .schleier::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }
-.blatt { position: relative; width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; background: var(--grund); border-radius: var(--radius) var(--radius) 0 0; padding: 8px 16px calc(16px + var(--sicher-unten)); display: flex; flex-direction: column; gap: 16px; }
-.blatt .griff { width: 40px; height: 4px; border-radius: var(--radius); background: var(--linie); margin: 0 auto; }
-.blatt h2 { margin: 0; font: 600 22px/1.2 var(--schrift-titel); }
+.blatt { position: relative; width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; background: var(--grund); border-radius: var(--radius) var(--radius) 0 0; padding: 8px 16px calc(16px + var(--sicher-unten)); }
+.blatt-kopf { display: flex; align-items: center; gap: 8px; padding-top: 8px; position: relative; touch-action: none; }
+.blatt-kopf h2 { flex: 1; min-width: 0; margin: 0; font: 600 22px/1.2 var(--schrift-titel); }
+.blatt-kopf .rund { margin-right: -8px; }
+.blatt .griff { position: absolute; left: 50%; top: -4px; width: 48px; height: 4px; margin-left: -24px; border-radius: var(--radius); background: var(--linie); }
+.blatt-inhalt { min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
 .blatt h3 { margin: 8px 0 0; font-size: 13px; color: var(--leise); font-weight: 600; }
+/* Beim Herunterziehen folgt die Abdunklung dem Finger */
+.schleier::before { opacity: var(--deckung, 1); }
+.schleier.gezogen .blatt { animation: none !important; }
 @media (min-width: 700px) { .schleier { align-items: center; } .blatt { border-radius: var(--radius); } }
 
-/* Großansicht – derselbe Grund wie die App (R1b/R2b) */
-.ansicht { position: fixed; inset: 0; z-index: 30; color: var(--text); display: flex; flex-direction: column; --deckung: 1; }
-/* Grund als eigene Ebene: beim Herunterziehen wird er durchsichtig und die Galerie scheint durch */
-.ansicht::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--grund); opacity: var(--deckung); transition: opacity var(--dauer-mittel) var(--kurve-standard); }
-.ansicht .ansicht-kopf, .ansicht .ansicht-fuss { opacity: var(--deckung); transition: opacity var(--dauer-mittel) var(--kurve-standard); }
-.ansicht.zieht::before, .ansicht.zieht .ansicht-kopf, .ansicht.zieht .ansicht-fuss { transition: none; }
-.ansicht.zieht .info, .ansicht.fliegt .info { opacity: 0; }
-.ansicht-kopf, .ansicht-fuss { display: flex; align-items: center; gap: 8px; padding: 8px; }
-.ansicht-kopf { padding-top: calc(8px + var(--sicher-oben)); }
-.ansicht-fuss { padding-bottom: calc(8px + var(--sicher-unten)); justify-content: space-around; }
-.ansicht .rund { background: transparent; color: var(--text); }
+/* Großansicht: PhotoSwipe (lib/photoswipe.css) im Suwar-Stil – Grund aus den Tokens, eigene Leisten */
+.pswp { --pswp-bg: var(--grund); --pswp-placeholder-bg: var(--flaeche); --pswp-error-text-color: var(--leise); color: var(--text); }
+.pswp .ansicht-kopf, .pswp .fuss-ebene { position: absolute; left: 0; right: 0; z-index: 10; display: flex; align-items: center; gap: 8px; background: color-mix(in srgb, var(--grund) 92%, transparent); }
+.pswp .ansicht-kopf { top: 0; padding: calc(8px + var(--sicher-oben)) 8px 8px; border-bottom: 1px solid var(--linie); }
+.pswp .fuss-ebene { bottom: 0; padding: 8px 8px calc(8px + var(--sicher-unten)); border-top: 1px solid var(--linie); }
+.pswp .rund { background: transparent; color: var(--text); }
+.pswp .rund.an { background: var(--flaeche); }
 .ansicht-titel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--leise); font-variant-numeric: tabular-nums; }
 .ansicht-titel b { color: var(--text); font-size: 15px; font-weight: 600; }
-.buehne { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; touch-action: none; overflow: hidden; }
-.buehne img, .buehne video { max-width: 100%; max-height: 100%; object-fit: contain; }
-/* Bild immer in voller Anzeigegröße – egal ob kleines Vorschaubild oder großes Bild, nichts springt */
-.buehne img.voll { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; transform-origin: center; will-change: transform; user-select: none; -webkit-user-drag: none; }
-.buehne video { touch-action: auto; }
-.buehne .lade { position: absolute; color: var(--leise); font-size: 13px; }
-.ansicht-fuss button { min-width: 64px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: none; border: none; border-radius: var(--radius); color: var(--text); font-size: 12px; font-weight: 500; padding: 0 8px; }
-.ansicht-mitte { flex: 1; min-height: 0; position: relative; display: flex; }
-.ansicht-mitte .buehne { flex: 1; }
-/* Info legt sich über den unteren Bildrand und verschiebt nichts – einfarbige Fläche, kein Verlauf */
-.info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 16px; font-size: 13px; line-height: 1.5; color: var(--text); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 16px;
-  background: color-mix(in srgb, var(--grund) 94%, transparent); border-top: 1px solid var(--linie);
-  opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity var(--dauer-kurz) var(--kurve-standard), transform var(--dauer-kurz) var(--kurve-standard); }
+.ansicht-fuss { flex: 1; display: flex; justify-content: space-around; }
+.ansicht-fuss button { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: none; border: none; border-radius: var(--radius); color: var(--text); font-size: 12px; font-weight: 500; padding: 0 4px; }
+.ansicht-fuss button:disabled { opacity: .4; }
+/* Info legt sich über den unteren Bildrand (über der Fußleiste) und verschiebt nichts – einfarbige Fläche, kein Verlauf */
+.pswp .info-ebene { position: absolute; left: 0; right: 0; bottom: calc(64px + 16px + var(--sicher-unten)); z-index: 9; pointer-events: none; }
+.info { padding: 16px; font-size: 13px; line-height: 1.5; color: var(--text); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 16px;
+  background: color-mix(in srgb, var(--grund) 94%, transparent); border-top: 1px solid var(--linie); overflow-wrap: anywhere;
+  opacity: 0; transform: translateY(8px); transition: opacity var(--dauer-kurz) var(--kurve-standard), transform var(--dauer-kurz) var(--kurve-standard); }
 .info.offen { opacity: 1; transform: none; pointer-events: auto; }
-.ansicht .rund.an { background: var(--flaeche); }
+.video-huelle { display: grid; place-items: center; }
+.video-huelle > * { grid-area: 1 / 1; max-width: 100%; max-height: 100%; }
+.video-huelle img { width: 100%; height: 100%; object-fit: contain; }
+.video-huelle video { width: 100%; height: 100%; background: var(--grund); }
+.video-huelle .lade, .pswp-wartet { color: var(--leise); font-size: 13px; }
+/* Meldungen und Blätter liegen über der Großansicht (PhotoSwipe nutzt z-index 100000) */
+.ansicht-offen .schleier { z-index: 100010; }
+.ansicht-offen .toast { z-index: 100020; top: calc(80px + var(--sicher-oben)); bottom: auto; }
 
 /* Aufräum-Modus */
 .aufraeumen { flex: 1; display: flex; flex-direction: column; padding: 8px 16px calc(64px + 16px + var(--sicher-unten)); gap: 16px; max-width: 560px; width: 100%; margin: 0 auto; }
@@ -201,7 +228,10 @@ code { background: var(--flaeche); padding: 0 4px; border-radius: var(--radius);
 
 /* ---------- Bewegung: DESIGN.md 7 ---------- */
 .knopf, .chip, .rund, .leiste button, .ansicht-fuss button { transition: transform var(--dauer-sofort) var(--kurve-standard), background-color var(--dauer-sofort) ease, color var(--dauer-sofort) ease, opacity var(--dauer-sofort) ease; }
-.knopf:active, .chip:active, .rund:active, .leiste button:active, .ansicht-fuss button:active { transform: scale(.96); }
+/* Drück-Effekt: kompakte Knöpfe werden kleiner; breite Knöpfe und Zeilen nicht (Schrift wackelt), dort dunkelt die Fläche ab */
+.chip:active, .rund:active, .leiste button:active, .ansicht-fuss button:active { transform: scale(.96); }
+.knopf:active { background-color: color-mix(in srgb, var(--flaeche), var(--text) 8%); }
+.knopf.haupt:active { background-color: color-mix(in srgb, var(--text), var(--grund) 16%); }
 .kachel { transition: transform var(--dauer-sofort) var(--kurve-standard); }
 .kachel:active { transform: scale(.97); }
 @media (prefers-reduced-motion: no-preference) {
@@ -210,13 +240,8 @@ code { background: var(--flaeche); padding: 0 4px; border-radius: var(--radius);
   .schleier .blatt { animation: hochgleiten var(--dauer-lang) var(--kurve-blatt); }
   .schleier.zu::before { animation: ausblenden var(--dauer-mittel) var(--kurve-standard) forwards; }
   .schleier.zu .blatt { animation: runtergleiten var(--dauer-mittel) var(--kurve-blatt) forwards; }
-  .ansicht { animation: ansichtEin var(--dauer-mittel) var(--kurve-standard); }
-  .ansicht.zu { animation: ausblenden var(--dauer-kurz) var(--kurve-standard) forwards; }
   .toast { animation: toastEin var(--dauer-mittel) var(--kurve-standard); }
   .toast.zu { animation: toastAus var(--dauer-kurz) var(--kurve-standard) forwards; }
-  .buehne img.voll.rein-rechts { animation: reinRechts var(--dauer-mittel) var(--kurve-standard); }
-  .buehne img.voll.rein-links { animation: reinLinks var(--dauer-mittel) var(--kurve-standard); }
-  .buehne video.weich { animation: einblenden var(--dauer-mittel) var(--kurve-standard); }
   .foto-karte.neu { animation: karteEin var(--dauer-lang) var(--kurve-standard); }
   .leer { animation: einblenden var(--dauer-lang) var(--kurve-standard); }
 }
@@ -225,17 +250,14 @@ code { background: var(--flaeche); padding: 0 4px; border-radius: var(--radius);
 /* Blatt bleibt deckend und gleitet ganz von unten herein – nichts scheint durch */
 @keyframes hochgleiten { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes runtergleiten { from { transform: none; } to { transform: translateY(100%); } }
-@keyframes ansichtEin { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes toastEin { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes toastAus { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, 8px); } }
-@keyframes reinRechts { from { transform: translateX(28%); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes reinLinks { from { transform: translateX(-28%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes karteEin { from { transform: scale(.96) translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   /* nur Überblenden: keine Verschiebung, keine Skalierung */
   *, *::before, *::after { transition-property: opacity, background-color, color !important; }
-  .einblenden, .schleier::before, .schleier .blatt, .ansicht, .toast, .leer, .foto-karte.neu, .buehne img.voll.rein-rechts, .buehne img.voll.rein-links { animation: einblenden var(--dauer-kurz) ease; }
-  .schleier.zu::before, .schleier.zu .blatt, .ansicht.zu, .toast.zu { animation: ausblenden var(--dauer-kurz) ease forwards; }
+  .einblenden, .schleier::before, .schleier .blatt, .toast, .leer, .foto-karte.neu { animation: einblenden var(--dauer-kurz) ease; }
+  .schleier.zu::before, .schleier.zu .blatt, .toast.zu { animation: ausblenden var(--dauer-kurz) ease forwards; }
   .toast, .toast.zu { transform: translateX(-50%); }
 }
 /* Galerie-Zoom: Wechsel der Kachelgröße blendet weich über (View Transitions), Dauer aus den Tokens */

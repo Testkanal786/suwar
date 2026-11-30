@@ -78,10 +78,10 @@ try:
             anmelden(seite)
             bild(seite, f'{thema}-2-galerie')
             seite.locator('.kachel').first.click()
-            seite.wait_for_selector('.buehne img.voll')
+            seite.wait_for_selector('.pswp img.pswp__img')
             seite.wait_for_timeout(800)
             bild(seite, f'{thema}-3-grossansicht')
-            seite.get_by_role('button', name='Info').click()
+            seite.locator('.pswp').get_by_role('button', name='Informationen').click()
             bild(seite, f'{thema}-4-grossansicht-info')
             seite.keyboard.press('Escape')
             seite.wait_for_timeout(500)
@@ -103,7 +103,7 @@ try:
                 filmstreifen(seite, 'grossansicht-oeffnen', lambda: seite.locator('.kachel').nth(1).click())
                 seite.wait_for_timeout(800)
                 def herunterziehen():
-                    bx = seite.locator('.buehne').bounding_box()
+                    bx = seite.locator('.pswp').bounding_box()
                     x, y = bx['x'] + bx['width'] / 2, bx['y'] + bx['height'] / 3
                     seite.mouse.move(x, y); seite.mouse.down()
                     for d in range(1, 9): seite.mouse.move(x, y + d * 24); seite.wait_for_timeout(16)

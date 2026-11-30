@@ -2,7 +2,7 @@
 // Suwar – Fotos und Videos: Liste, Kategorien, Personen, Filter und Abgleich mit der Nextcloud.
 // Quelle der Wahrheit bleibt die Nextcloud (Dateien, Tags, JSON-Dateien in /Fotos/.fotoapp).
 // Auf dem Gerät liegt nur eine Kopie als Zwischenspeicher (IndexedDB), damit die Galerie sofort da ist.
-/* global NC */
+/* global NC, Fuse */
 /* exported Medien */
 const Medien = (() => {
   const ORDNER = '/Fotos/.fotoapp';
@@ -49,7 +49,7 @@ const Medien = (() => {
   }
   async function kvLesen(k) { const d = await db(); return new Promise((ok) => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); }
   async function kvSchreiben(k, v) { const d = await db(); return new Promise((ok) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = ok; }); }
-  const schluessel = () => `medien2:${NC.konto.uid || NC.konto.user}@${NC.konto.server}`;
+  const schluessel = () => `medien3:${NC.konto.uid || NC.konto.user}@${NC.konto.server}`;
   let speicherTimer = 0;
   function cacheSpeichern() {
     clearTimeout(speicherTimer);
@@ -274,13 +274,27 @@ const Medien = (() => {
     const d = new Date(m.datum);
     if (f.jahr && String(d.getFullYear()) !== f.jahr) return false;
     if (f.monat && String(d.getMonth()) !== f.monat) return false;
-    if (f.text) {
-      const s = suchtext(m);
-      if (!f.text.toLowerCase().split(/\s+/).filter(Boolean).every((w) => s.includes(w))) return false;
-    }
     return true;
   }
-  const filtern = (f) => zustand.liste.filter((m) => passt(m, f));
+  /* Textsuche mit Fuse.js (lib/fuse.min.js, Apache-2.0): verzeiht Tippfehler, mehrere Wörter, Felder gewichtet.
+     Ohne Fuse (z. B. in Tests unter Node) einfache Wortsuche. */
+  function felderVon(m) {
+    const d = new Date(m.datum);
+    return {
+      wichtig: [...[...tagsVon(m.id)].map((t) => t.split(':')[1]), ...personenVon(m.id).map((p) => p.name), ...orteVon(m)].join(' '),
+      zeit: `${MONATE[d.getMonth()]} ${d.getFullYear()} ${m.art}`,
+      name: m.name,
+    };
+  }
+  function textFiltern(liste, text) {
+    const t = text.trim();
+    if (!t) return liste;
+    if (typeof Fuse === 'undefined') { const w = t.toLowerCase().split(/\s+/); return liste.filter((m) => { const s = suchtext(m); return w.every((x) => s.includes(x)); }); }
+    const eintraege = liste.map((m) => ({ m, ...felderVon(m) }));
+    const fuse = new Fuse(eintraege, { keys: [{ name: 'wichtig', weight: 3 }, { name: 'zeit', weight: 2 }, { name: 'name', weight: 1 }], threshold: 0.34, ignoreLocation: true, useTokenSearch: true, shouldSort: false });
+    return fuse.search(t).map((x) => x.item.m);
+  }
+  const filtern = (f) => textFiltern(zustand.liste.filter((m) => passt(m, f)), f.text || '');
 
   return {
     zustand, ARTEN, MONATE, BAUPLAN, ORDNER, GETEILT, geteiltLeer, bauplanLeer,

@@ -14,14 +14,14 @@
     for (const kind of kinder.flat()) if (kind != null && kind !== false) el.append(kind.nodeType ? kind : document.createTextNode(String(kind)));
     return el;
   };
-  function svg(d, groesse = 20, voll = false) {
+  // Symbole aus Lucide (js/symbole.js), wie in der App
+  function svg(name, groesse = 20) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    for (const [k, v] of Object.entries({ width: groesse, height: groesse, viewBox: '0 0 24 24', fill: voll ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', d); s.append(p);
+    for (const [k, v] of Object.entries({ width: groesse, height: groesse, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+    s.innerHTML = window.SuwarSymbole[name] || '';
     return s;
   }
-  const LADEN = 'M12 4v11M7 10l5 5 5-5M5 20h14';
+  const LADEN = 'laden';
   const fehlerZeigen = (text, link) => fuelle(wurzel, h('div', { class: 'leer' }, h('h2', null, 'Fotos nicht verfügbar'), text, link ? h('p', null, h('a', { href: link, rel: 'noopener' }, 'Zur Nextcloud-Freigabe')) : null));
 
   async function entpacken(s) {
@@ -42,36 +42,53 @@
   const fotos = d.f.filter((x) => !x[1]).length;
   const videos = d.f.length - fotos;
 
+  /* Großansicht mit PhotoSwipe (lib/, MIT): Wischen, Zoomen, Runterziehen und Tipp ins Leere schließen, Aufzoomen aus der Kachel */
+  const vorschauBilder = [];
   function gross(i) {
-    let pos = i;
-    const buehne = h('div', { class: 'buehne' });
+    const daten = d.f.map(([name, video], k) => {
+      const t = vorschauBilder[k];
+      const w = t && t.naturalWidth ? t.naturalWidth * 2.56 : 1600, hh = t && t.naturalHeight ? t.naturalHeight * 2.56 : 1200;
+      return video ? { type: 'video', name, width: w, height: hh, msrc: vorschau(name, 800) }
+        : { name, src: vorschau(name, 2048), msrc: vorschau(name, 800), width: Math.round(w), height: Math.round(hh) };
+    });
+    const pswp = new window.PhotoSwipe({
+      dataSource: daten, index: i, bgOpacity: 1,
+      showHideAnimationType: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'fade' : 'zoom',
+      bgClickAction: 'close', tapAction: (punkt, e) => { const k = e.target.classList; if (k.contains('pswp__item') || k.contains('pswp__zoom-wrap')) pswp.close(); else pswp.element.classList.toggle('pswp--ui-visible'); }, imageClickAction: 'zoom-or-close', wheelToZoom: true,
+      secondaryZoomLevel: (z) => z.fit * 2.5, maxZoomLevel: (z) => Math.max(z.fit * 5, 2),
+      zoom: false, close: false, counter: false, arrowPrev: false, arrowNext: false, errorMsg: 'Bild nicht geladen',
+    });
+    pswp.addFilter('thumbEl', (el, data, k) => vorschauBilder[k] || el);
+    pswp.on('contentLoad', (e) => {
+      if (e.content.type !== 'video') return;
+      e.preventDefault();
+      const v = h('video', { src: datei(e.content.data.name), controls: true, playsinline: true, preload: 'metadata', poster: e.content.data.msrc });
+      v.addEventListener('pointerdown', (ev) => { if (ev.offsetY > v.clientHeight - 64) ev.stopPropagation(); }); // Steuerleiste bedienbar
+      e.content.element = h('div', { class: 'video-huelle' }, v);
+      e.content.state = 'loaded'; e.content.onLoaded();
+    });
     const titel = h('div', { class: 'ansicht-titel' });
     const laden = h('a', { class: 'rund', 'aria-label': 'Herunterladen', rel: 'noopener' }, svg(LADEN));
-    const el = h('div', { class: 'ansicht', role: 'dialog', 'aria-label': 'Großansicht', tabindex: '-1' },
-      h('div', { class: 'ansicht-kopf' }, h('button', { class: 'rund', 'aria-label': 'Schließen', onclick: () => el.remove() }, svg('M6 6l12 12M18 6 6 18')), titel, laden),
-      buehne);
-    function zeigen() {
-      const [name, video] = d.f[pos];
-      fuelle(titel, h('b', null, name), h('span', null, `${pos + 1} von ${d.f.length}`));
+    pswp.on('uiRegister', () => pswp.ui.registerElement({ name: 'gast-kopf', appendTo: 'root', onInit: (el) => {
+      el.classList.add('ansicht-kopf');
+      fuelle(el, h('button', { class: 'rund', 'aria-label': 'Schließen', onclick: () => pswp.close() }, svg('zurueck')), titel, laden);
+    } }));
+    pswp.on('change', () => {
+      const { name } = daten[pswp.currIndex];
+      fuelle(titel, h('b', null, name), h('span', null, `${pswp.currIndex + 1} von ${d.f.length}`));
       laden.setAttribute('href', datei(name));
-      fuelle(buehne, video ? h('video', { src: datei(name), controls: true, playsinline: true, autoplay: true }) : h('img', { src: vorschau(name, 2048), alt: name }));
-    }
-    let x0 = null;
-    buehne.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'VIDEO') x0 = e.clientX; });
-    buehne.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 60) { pos = Math.min(d.f.length - 1, Math.max(0, pos + (dx < 0 ? 1 : -1))); zeigen(); } });
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') el.remove();
-      if (e.key === 'ArrowRight' && pos < d.f.length - 1) { pos++; zeigen(); }
-      if (e.key === 'ArrowLeft' && pos > 0) { pos--; zeigen(); }
+      for (const v of document.querySelectorAll('.pswp video')) if (!v.closest('.pswp__item[aria-hidden="false"]')) v.pause();
     });
-    document.body.append(el); el.focus(); zeigen();
+    pswp.init();
+    pswp.element.setAttribute('aria-label', 'Großansicht'); // PhotoSwipe setzt role=dialog ohne Namen
   }
 
   let fehlgeschlagen = 0;
   const mauer = h('div', { class: 'mauer' }, d.f.map(([name, video], i) => {
     const img = h('img', { src: vorschau(name, 800), alt: video ? `Video ${name}` : name, loading: 'lazy' });
+    vorschauBilder[i] = img;
     img.addEventListener('error', () => { if (++fehlgeschlagen === Math.min(3, d.f.length)) fehlerZeigen('Die Freigabe ist abgelaufen, gelöscht oder durch ein Passwort geschützt.', freigabe); });
-    return h('button', { 'aria-label': video ? `Video ${name} abspielen` : `${name} groß anzeigen`, onclick: () => gross(i) }, img, video ? h('span', { class: 'marke' }, svg('M8 5l11 7-11 7z', 10, true), 'Video') : null);
+    return h('button', { 'aria-label': video ? `Video ${name} abspielen` : `${name} groß anzeigen`, onclick: () => gross(i) }, img, video ? h('span', { class: 'marke' }, svg('abspielen', 12), 'Video') : null);
   }));
   const anzahl = [fotos ? `${fotos} ${fotos === 1 ? 'Foto' : 'Fotos'}` : '', videos ? `${videos} ${videos === 1 ? 'Video' : 'Videos'}` : ''].filter(Boolean).join(' · ');
   fuelle(wurzel, 
@@ -81,5 +98,5 @@
       h('span', { class: 'klein' }, anzahl + (d.d ? ' · ' + new Date(d.d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '')),
       h('a', { class: 'knopf haupt', href: `${freigabe}/download`, rel: 'noopener' }, svg(LADEN, 18), 'Alle herunterladen')),
     mauer,
-    h('footer', { class: 'g-fuss' }, svg('M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 16), 'Originalgröße · Standortdaten wurden vor dem Teilen entfernt'));
+    h('footer', { class: 'g-fuss' }, svg('standort', 16), 'Originalgröße · Standortdaten wurden vor dem Teilen entfernt'));
 })();

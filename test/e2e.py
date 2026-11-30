@@ -73,16 +73,18 @@ try:
 
         schritt('Großansicht Foto, dann Video mit Standbild')
         page.locator('.kachel').first.click()
-        expect(page.locator('.ansicht .buehne img')).to_be_visible()
+        expect(page.locator('.pswp img.pswp__img').first).to_be_visible()
+        page.wait_for_timeout(500)  # Öffnen-Animation abwarten, währenddessen nimmt PhotoSwipe keine Tasten an
         page.keyboard.press('ArrowRight')
-        expect(page.locator('.ansicht video')).to_be_visible(timeout=10000)
-        page.wait_for_function("() => { const v = document.querySelector('.ansicht video'); return v && v.readyState >= 2; }", timeout=10000)
-        expect(page.locator('#standbild')).to_be_enabled()
-        page.locator('#standbild').click()
+        expect(page.locator('.pswp video')).to_be_visible(timeout=10000)
+        page.wait_for_function("() => { const v = document.querySelector('.pswp video'); return v && v.readyState >= 2; }", timeout=10000)
+        standbild = page.locator('.pswp').get_by_role('button', name='Standbild')
+        expect(standbild).to_be_enabled()
+        standbild.click()
         expect(page.locator('.toast')).to_contain_text('Standbild gespeichert', timeout=10000)
         assert any('_standbild_' in x for x in liste()), 'Standbild fehlt'
-        page.get_by_role('button', name='Schließen').click()
-        expect(page.locator('.ansicht')).to_have_count(0)
+        page.locator('.pswp').get_by_role('button', name='Schließen').click()
+        expect(page.locator('.pswp')).to_have_count(0)
         expect(page.locator('.kachel')).to_have_count(4)
 
         schritt('Zuordnen per Auswahl: zwei Fotos → Privat')
@@ -131,7 +133,7 @@ try:
         expect(gp.get_by_role('heading', name='Kassel Test')).to_be_visible()
         gp.wait_for_function("() => { const i = document.querySelector('.mauer img'); return i && i.complete && i.naturalWidth > 0; }", timeout=10000)
         gp.locator('.mauer button').first.click()
-        expect(gp.locator('.ansicht img')).to_be_visible()
+        expect(gp.locator('.pswp img.pswp__img').first).to_be_visible()
         gp.close()
 
         schritt('Geteilt-Liste zeigt den Link')

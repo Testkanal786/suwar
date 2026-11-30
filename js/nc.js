@@ -193,6 +193,14 @@ const NC = (() => {
         if (gps && (!isFinite(gps.lat) || !isFinite(gps.lon) || (gps.lat === 0 && gps.lon === 0))) gps = null;
       }
       const original = parseInt(txt(p, 'metadata-photos-original_date_time') || '0', 10);
+      // Bildgröße (für die Großansicht): Nextcloud liefert sie als JSON oder als Unterelemente
+      let breite = 0, hoehe = 0;
+      if (p['metadata-photos-size']) {
+        const el = p['metadata-photos-size'];
+        const w = el.getElementsByTagNameNS('*', 'width')[0], hh = el.getElementsByTagNameNS('*', 'height')[0];
+        if (w && hh) { breite = parseInt(w.textContent, 10) || 0; hoehe = parseInt(hh.textContent, 10) || 0; }
+        else try { const j = JSON.parse(el.textContent); breite = +j.width || 0; hoehe = +j.height || 0; } catch { /* ohne Größe */ }
+      }
       return {
         id: txt(p, 'fileid'),
         pfad: pfadAus(a.href),
@@ -204,6 +212,8 @@ const NC = (() => {
         favorit: txt(p, 'favorite') === '1',
         vorschau: txt(p, 'has-preview') !== 'false',
         gps,
+        breite,
+        hoehe,
       };
     }).filter((m) => m.id && m.mime);
   }

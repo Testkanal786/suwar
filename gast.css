@@ -11,4 +11,4 @@
 /* Ausnahme Bildschleier: nur auf Fotos (DESIGN.md 3) */
 .mauer .marke { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 4px; padding: 0 8px; height: 18px; border-radius: var(--radius); background: rgba(0, 0, 0, .5); color: #FFFFFF; font-size: 12px; }
 .g-fuss { max-width: 1200px; margin: 16px auto 0; padding: 16px 24px calc(24px + var(--sicher-unten)); border-top: 1px solid var(--linie); font-size: 13px; color: var(--leise); display: flex; gap: 8px; align-items: center; }
-.ansicht a.rund { color: var(--text); }
+.pswp a.rund { color: var(--text); }

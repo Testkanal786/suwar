@@ -38,9 +38,11 @@ Nachts derselbe Aufbau auf tiefblauem Grund, die Fotos leuchten, Gold statt Blau
 - Darkmode folgt der Systemeinstellung (`prefers-color-scheme`).
 - **Abgeleitet, keine neuen Farben:** Linien = `--text` mit 10 % (`color-mix`), zarter Akzentgrund = `--akzent` mit 14 % auf `--grund`,
   Schrift auf Akzent = `--grund`. Weitere Ableitungen nur nach diesem Muster.
+- **Kontrast:** `--leise` nur auf `--grund` (auf `--flaeche` nur 4,48 : 1). Kleine Schrift auf Flächen in `--text`.
 - **Keine Warnfarbe.** Löschen und Fehler erkennt man an Wortlaut, Symbol und Rückfrage, nicht an Rot.
 - **Ausnahmen (abschließend):**
   1. *Bildschleier* `rgba(0,0,0,.5)` mit Weiß – nur auf Fotos (Video-Marke, Auswahlkreis), weil das Foto jede Farbe haben kann.
+     Trägt er Schrift, liegt er doppelt (zweite Lage als `::before`), sonst reicht der Kontrast auf hellen Fotos nicht.
   2. *Abdunklung* `rgba(0,0,0,.4)` – nur hinter Blättern und Dialogen.
   3. Das Logo (`js/logo.js`) und die Fotos selbst haben eigene Farben.
   4. Das **App-Symbol auf dem Startbildschirm** (`icons/bergstern-*.png`, ab 0.1.11) ist eine eigene Grafik mit Glanz, Verlauf und Schatten.
@@ -88,7 +90,12 @@ Bilder springen nie: erst unscharf in voller Größe, dann nachschärfen.
 - **Hell und dunkel** angesehen
 - Prüfstand ohne neue Funde, Bilder und Filmstreifen tatsächlich angesehen
 
-## 9. Prüfstand
+## 9. Bibliotheken
+
+Standardverhalten kommt aus Bibliotheken in `lib/` (PhotoSwipe, @use-gesture, Motion, Fuse.js) und Symbole nur aus Lucide (`js/symbole.js`).
+Ihr Aussehen wird über die Tokens angepasst (z. B. `--pswp-bg: var(--grund)`), nie mit eigenen Werten.
+
+## 10. Prüfstand
 
 ```sh
 node werkzeuge/pruefen/css-pruefen.js     # Farben, Abstände, Radius, Schrift, Verläufe/Schatten, Bewegung gegen tokens.json

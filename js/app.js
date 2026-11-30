@@ -1,8 +1,8 @@
 'use strict';
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
-/* global NC, Medien, SuwarStandort, SuwarLogo */
+/* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.11';
+  const VERSION = '0.1.12';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);
@@ -24,22 +24,11 @@
     for (const kind of kinder.flat(Infinity)) if (kind != null && kind !== false) el.append(kind.nodeType ? kind : document.createTextNode(String(kind)));
     return el;
   }
-  const PFADE = {
-    suche: 'M10 17a7 7 0 1 1 0-14 7 7 0 0 1 0 14Zm11 4-6-6', filter: 'M4 6h16M7 12h10M10 18h4', plus: 'M12 5v14M5 12h14',
-    galerie: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', gemeinsam: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6',
-    aufraeumen: 'M7 12h10M13 8l4 4-4 4M4 5v14M20 5v14', geteilt: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-    x: 'M6 6l12 12M18 6 6 18', haken: 'M5 12l5 5 9-10', zurueck: 'M15 5l-7 7 7 7', rueckgaengig: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
-    laden: 'M12 4v11M7 10l5 5 5-5M5 20h14', hoch: 'M12 20V9M7 14l5-5 5 5M5 4h14', abspielen: 'M8 5l11 7-11 7z', tag: 'M3 12V4h8l10 10-8 8L3 12ZM7.5 7.5h.01',
-    papierkorb: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01', kamera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
-    teilen: 'M12 3v12M7 8l5-5 5 5M5 13v7h14v-7', kopieren: 'M9 9h11v11H9zM5 15V4h11', ordner: 'M3 6h6l2 2h10v11H3z', schloss: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
-    standort: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11ZM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', neu: 'M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6',
-  };
-  function ic(name, groesse = 22, farbe = 'currentColor') {
+  // Symbole: ein Satz aus Lucide (js/symbole.js), gleiche Strichstärke
+  function ic(name, groesse = 22) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    for (const [k, v] of Object.entries({ width: groesse, height: groesse, viewBox: '0 0 24 24', fill: name === 'abspielen' ? farbe : 'none', stroke: farbe, 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', PFADE[name] || '');
-    s.append(p);
+    for (const [k, v] of Object.entries({ width: groesse, height: groesse, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' })) s.setAttribute(k, v);
+    s.innerHTML = SuwarSymbole[name] || '';
     return s;
   }
   // Ausblenden mit der Animation aus stil.css, entfernen erst, wenn sie wirklich fertig ist (DESIGN.md 7 – kein fester Zeitgeber)
@@ -105,13 +94,60 @@
   // Der Browser soll beim Zurück-Schritt keine alte Scrollposition wiederherstellen – das macht Suwar selbst (Foto bleibt im Blick)
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.addEventListener('popstate', () => { if (!obersteSchliessen()) zeichne(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ebenen.length && !ebenen[ebenen.length - 1].el.classList.contains('ansicht')) history.back(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ebenen.length && !ebenen[ebenen.length - 1].el.hasAttribute('data-ansicht')) history.back(); });
+  /* Blätter von unten: Schließen-Knopf, Tipp auf den Hintergrund, Runterziehen am Kopf (oder im Inhalt, wenn ganz oben)
+     schließen; kurzes Ziehen federt zurück. Ziehen erkennt @use-gesture (lib/use-gesture.min.js), die Bewegung macht
+     Motion (lib/motion.min.js) mit Dauer und Kurve aus den Tokens. */
+  const kurve = (name) => (token(name).match(/[-\d.]+/g) || [0.23, 1, 0.32, 1]).map(Number);
   function blatt(titel, inhalt, beimSchliessen) {
     let zu;
-    const el = h('div', { class: 'schleier', onclick: (e) => { if (e.target === el) zu(); } },
-      h('div', { class: 'blatt', role: 'dialog', 'aria-label': titel }, h('div', { class: 'griff' }), h('h2', null, titel), inhalt));
+    const koerper = h('div', { class: 'blatt-inhalt' }, inhalt);
+    const kopf = h('div', { class: 'blatt-kopf' }, h('div', { class: 'griff' }), h('h2', null, titel),
+      h('button', { class: 'rund klein', 'aria-label': 'Schließen', onclick: () => zu() }, ic('x', 20)));
+    const b = h('div', { class: 'blatt', role: 'dialog', 'aria-label': titel }, kopf, koerper);
+    const el = h('div', { class: 'schleier', onclick: (e) => { if (e.target === el) zu(); } }, b);
     zu = ebeneOeffnen(el, beimSchliessen);
+    const y = (wert, d = 0, k = '--kurve-blatt') => Motion.animate(b, { y: wert }, { duration: d / 1000, ease: kurve(k) });
+    new UseGesture.DragGesture(b, ({ first, last, memo, movement: [, my], velocity: [, vy], direction: [, dy], event, cancel }) => {
+      if (first) {
+        // nur am Kopf oder im ganz nach oben gescrollten Inhalt; Knöpfe und Felder bleiben bedienbar
+        const t = event.target;
+        if (t.closest('button, input, select, textarea, a') || (koerper.contains(t) && koerper.scrollTop > 0)) { cancel(); return false; }
+        return true;
+      }
+      if (!memo) return memo;
+      const weg = Math.max(0, my);
+      if (!last) { y(weg); el.style.setProperty('--deckung', String(1 - Math.min(1, weg / b.offsetHeight))); return memo; }
+      if (weg > b.offsetHeight * 0.3 || (vy > 0.5 && dy > 0 && weg > 24)) {
+        el.classList.add('gezogen');
+        y(b.offsetHeight, dauer('--dauer-mittel')).finished.then(() => zu());
+      } else {
+        el.style.setProperty('--deckung', '1');
+        y(0, dauer('--dauer-mittel'));
+      }
+      return memo;
+    }, { axis: 'y', filterTaps: true, pointer: { capture: false } });
     return zu;
+  }
+
+  // Eingabe und Rückfrage im App-Stil statt der Systemfenster prompt()/confirm()
+  function eingabe(titel, { wert = '', beschriftung = 'Name', knopf = 'Speichern', leerErlaubt = false } = {}) {
+    return new Promise((fertig) => {
+      let ergebnis = null;
+      const feld = h('input', { type: 'text', value: wert, enterkeyhint: 'done', autocomplete: 'off' });
+      const speichern = () => { const v = feld.value.trim(); if (!v && !leerErlaubt) { feld.focus(); return; } ergebnis = v; zu(); };
+      feld.addEventListener('keydown', (e) => { if (e.key === 'Enter') speichern(); });
+      const zu = blatt(titel, [h('label', { class: 'feld' }, beschriftung, feld),
+        h('div', { class: 'zeile' }, h('button', { class: 'knopf', onclick: () => zu() }, 'Abbrechen'), h('button', { class: 'knopf haupt', onclick: speichern }, knopf))], () => fertig(ergebnis));
+      setTimeout(() => feld.focus(), 50);
+    });
+  }
+  function rueckfrage(titel, text, knopf = 'OK') {
+    return new Promise((fertig) => {
+      let ja = false;
+      const zu = blatt(titel, [h('p', { class: 'hinweis' }, ic('info', 16), h('span', null, text)),
+        h('div', { class: 'zeile' }, h('button', { class: 'knopf', onclick: () => zu() }, 'Abbrechen'), h('button', { class: 'knopf haupt', onclick: () => { ja = true; zu(); } }, knopf))], () => fertig(ja));
+    });
   }
 
   /* ---------- Konto ---------- */
@@ -256,7 +292,7 @@
   let chipsEl = null;
   let filterKnopf = null;
   function galerieSeite() {
-    const suche = h('input', { type: 'search', placeholder: 'Fotos durchsuchen', 'aria-label': 'Fotos durchsuchen', value: S.filter.text, oninput: (e) => { S.filter.text = e.target.value; clearTimeout(suche._t); suche._t = setTimeout(rasterNeu, 180); } });
+    const suche = h('input', { type: 'search', placeholder: 'Suchen', 'aria-label': 'Fotos durchsuchen', value: S.filter.text, oninput: (e) => { S.filter.text = e.target.value; clearTimeout(suche._t); suche._t = setTimeout(rasterNeu, 180); } });
     filterKnopf = h('button', { class: 'rund', 'aria-label': 'Filter', onclick: filterBlatt }, ic('filter', 20));
     const kopf = h('header', { class: 'kopf' },
       h('div', { class: 'kopf-zeile' },
@@ -456,224 +492,225 @@
     ]);
   }
 
-  /* ----- Großansicht ----- */
-  function ansichtOeffnen(liste, start) {
-    let i = start;
-    let videoUrl = null;
-    let abbruch = null;
-    const titel = h('div', { class: 'ansicht-titel' });
-    const buehne = h('div', { class: 'buehne' });
-    const info = h('div', { class: 'info', 'aria-hidden': 'true' });
-    const fuss = h('div', { class: 'ansicht-fuss' });
-    const infoKnopf = h('button', { class: 'rund', 'aria-label': 'Informationen', 'aria-pressed': 'false', onclick: () => {
-      const offen = info.classList.toggle('offen'); // legt sich über das Bild, verschiebt nichts
-      info.setAttribute('aria-hidden', String(!offen)); infoKnopf.setAttribute('aria-pressed', String(offen)); infoKnopf.classList.toggle('an', offen);
-    } }, ic('info', 20));
-    const el = h('div', { class: 'ansicht', role: 'dialog', 'aria-label': 'Großansicht', tabindex: '-1' },
-      h('div', { class: 'ansicht-kopf' }, h('button', { class: 'rund', 'aria-label': 'Schließen', onclick: () => zu() }, ic('zurueck', 20)), titel, infoKnopf),
-      h('div', { class: 'ansicht-mitte' }, buehne, info), fuss);
-    function aufraeumen() { if (abbruch) abbruch.abort(); if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = null; } }
-    async function zeigen(richtung = 0) {
-      aufraeumen();
-      const rein = richtung > 0 ? ' rein-rechts' : richtung < 0 ? ' rein-links' : '';
-      Object.assign(zoom, { s: 1, tx: 0, ty: 0 });
-      const m = liste[i];
-      if (!m) { zu(); return; }
-      fuelle(titel, h('b', null, datumKurz(m.datum)), h('span', null, `${i + 1} von ${liste.length} · ${m.art}`));
-      const orte = Medien.orteVon(m);
-      const werte = [...Medien.tagsVon(m.id)].map((t) => t.split(':')[1]);
-      fuelle(info, h('span', null, m.name), h('span', null, groesseText(m.groesse)), h('span', null, m.ordner), orte.length ? h('span', null, 'Ort: ' + orte.join(', ')) : null, werte.length ? h('span', null, werte.join(', ')) : null, Medien.personenVon(m.id).map((p) => h('span', null, p.name)));
-      fuelle(fuss, 
-        h('button', { onclick: () => teilenBlatt([m.id]) }, ic('geteilt'), 'Link'),
-        h('button', { onclick: () => zuordnenBlatt([m.id], zeigen) }, ic('tag'), 'Zuordnen'),
-        m.video ? h('button', { id: 'standbild', disabled: true, onclick: () => standbild(m) }, ic('kamera'), 'Standbild') : null,
-        h('button', { onclick: () => herunterladen([m.id]) }, ic('laden'), 'Laden'),
-        h('button', { onclick: () => loeschenFragen([m.id], () => { liste.splice(i, 1); if (i >= liste.length) i = liste.length - 1; zeigen(); }) }, ic('papierkorb'), 'Löschen'));
-      if (m.video) {
-        const klein = await vorschauUrl(m, 512).catch(() => null);
-        if (liste[i] !== m) return;
-        const lade = h('div', { class: 'lade' }, 'Video wird geladen …');
-        fuelle(buehne, klein ? h('img', { class: 'voll' + rein, src: klein, alt: '' }) : '', lade);
+  /* ----- Großansicht: PhotoSwipe 5 (lib/photoswipe.umd.min.js, MIT) -----
+     Wischen, Zoomen (zwei Finger, Doppeltipp, Mausrad), Runterziehen schließt, Tipp ins Leere schließt, Aufzoomen aus der
+     Kachel und zurück, Tastatur – alles aus der Bibliothek. Selbst ergänzt (keine Bibliothek deckt es ab): Kopf- und
+     Fußleiste im Suwar-Stil, Info per Knopf/„i“/Hochwischen, Videos aus der Nextcloud, Nachschärfen (512 → 2048 → Original
+     bei starkem Zoom), Zurück-Taste des Handys, Galerie steht danach beim Foto. */
+  let ansichtOffen = null;
+  async function ansichtOeffnen(liste, start) {
+    if (ansichtOffen) return;
+    ansichtOffen = true;
+    await vorschauUrl(liste[start], 512).catch(() => null);
+    liste = liste.slice(); // eingefroren: Änderungen während der Ansicht verschieben keine Fotos (Skill: Stolpersteine)
+    let geaendert = false;
+    const BREIT = 1600, HOCH = 1200; // Platzhaltergröße, bis die echte bekannt ist
+    const quellen = new Map(); // id → { mittel, gross, original }
+    const daten = liste.map((m) => ({
+      m, type: m.video ? 'video' : 'image', thumbCropped: true,
+      width: m.breite || BREIT, height: m.hoehe || HOCH, gemessen: !!(m.breite && m.hoehe),
+      // 512 hat das echte Seitenverhältnis (256 ist quadratisch beschnitten und taugt nicht als Platzhalter)
+      src: urlCache.get(`${m.id}-${m.etag}-512`) || '',
+      msrc: urlCache.get(`${m.id}-${m.etag}-512`) || '',
+    }));
+    const halter = (k) => pswp && pswp.mainScroll.itemHolders.map((h) => h.slide).find((sl) => sl && sl.index === k);
+    // Bildquelle tauschen, ohne Zoom und Lage zurückzusetzen (gleiches Seitenverhältnis)
+    function quelleSetzen(k, url) {
+      daten[k].src = url;
+      const sl = halter(k);
+      if (sl && sl.content && sl.content.element && sl.content.element.tagName === 'IMG') sl.content.element.src = url;
+      else if (sl) pswp.refreshSlideContent(k);
+    }
+    async function laden(k) {
+      const d = daten[k];
+      if (!d || d.m.video) { if (d && !d.gemessen) messen(k, await vorschauUrl(d.m, 512).catch(() => null)); return; }
+      const m = d.m;
+      const q = quellen.get(m.id) || {};
+      quellen.set(m.id, q);
+      if (!q.mittel) { q.mittel = await vorschauUrl(m, 512).catch(() => null); if (q.mittel) { await messen(k, q.mittel); if (!q.gross) quelleSetzen(k, q.mittel); } }
+      if (!q.gross && k === (pswp && pswp.currIndex)) {
+        q.gross = 'lädt';
+        try {
+          let blob = vorschauGeht !== false ? await NC.vorschau(m.id, 2048).catch(() => null) : null;
+          if (!blob) blob = await NC.holen(m.pfad);
+          const u = URL.createObjectURL(blob);
+          const bild = new Image(); bild.src = u; await bild.decode().catch(() => {}); // erst fertig, dann tauschen – kein Flackern
+          q.gross = u;
+          if (!q.original) quelleSetzen(k, u);
+        } catch { q.gross = null; }
+      }
+    }
+    // Echtes Seitenverhältnis aus einem geladenen Bild; weicht es ab, Folie neu aufbauen
+    async function messen(k, url) {
+      const d = daten[k];
+      if (!url || !d || d.gemessen) return;
+      const b = new Image(); b.src = url;
+      await b.decode().catch(() => {});
+      if (!b.naturalWidth) return;
+      d.gemessen = true;
+      const faktor = d.m.breite ? 1 : 4; // ohne Größenangabe: großzügig, damit Zoom bis zur Originalgröße reicht
+      const w = b.naturalWidth * faktor, hh = b.naturalHeight * faktor;
+      if (Math.abs(w / hh - d.width / d.height) > 0.01) { d.width = d.m.breite ? Math.round(d.height * (w / hh)) : w; d.height = d.m.breite ? d.height : hh; if (halter(k)) pswp.refreshSlideContent(k); }
+    }
+    async function originalLaden(k) {
+      const d = daten[k];
+      const q = quellen.get(d.m.id) || {};
+      if (q.original || d.m.video) return;
+      q.original = 'lädt'; quellen.set(d.m.id, q);
+      try { const u = URL.createObjectURL(await NC.holen(d.m.pfad)); const b = new Image(); b.src = u; await b.decode().catch(() => {}); q.original = u; quelleSetzen(k, u); }
+      catch { q.original = null; }
+    }
+
+    const pswp = new PhotoSwipe({
+      dataSource: daten,
+      index: start,
+      bgOpacity: 1,
+      returnFocus: false, // Fokus selbst zurückgeben (ohne Scrollen), sonst springt die Galerie zum alten Element
+      showHideAnimationType: wenigBewegung() ? 'fade' : 'zoom',
+      showAnimationDuration: dauer('--dauer-lang'),
+      hideAnimationDuration: dauer('--dauer-mittel'),
+      easing: token('--kurve-standard'),
+      bgClickAction: 'close', // Tipp ins Leere schließt
+      // Auf dem Handy: Tipp ins Leere schließt, Tipp aufs Bild blendet die Leisten ein/aus (PhotoSwipe kennt beim Tippen nur eine Aktion)
+      tapAction: (punkt, e) => { const k = e.target.classList; if (k.contains('pswp__item') || k.contains('pswp__zoom-wrap')) pswp.close(); else pswp.element.classList.toggle('pswp--ui-visible'); },
+      imageClickAction: 'zoom-or-close',
+      wheelToZoom: true,
+      initialZoomLevel: 'fit',
+      secondaryZoomLevel: (z) => z.fit * 2.5,
+      maxZoomLevel: (z) => Math.max(z.fit * 10, 4), // deutlich über die Bildschirmgröße hinaus
+      padding: { top: 0, bottom: 0, left: 0, right: 0 },
+      zoom: false, close: false, counter: false, arrowPrev: false, arrowNext: false, // eigene Leisten im Suwar-Stil
+      errorMsg: 'Bild nicht geladen',
+      mainClass: 'suwar-ansicht',
+    });
+    ansichtOffen = pswp;
+    pswp.addFilter('thumbEl', (el, data) => (rasterEl && rasterEl.querySelector(`.kachel[data-id="${CSS.escape(data.m.id)}"] img`)) || el);
+    pswp.addFilter('placeholderSrc', (src, content) => content.data.msrc || content.data.src || src);
+
+    // Noch keine Bildquelle (Vorschau lädt): leere Folie statt Fehlermeldung; quelleSetzen() baut sie dann neu auf
+    pswp.on('contentLoad', (e) => {
+      const { content } = e;
+      if (content.type !== 'image' || content.data.src) return;
+      e.preventDefault();
+      content.element = h('div', { class: 'pswp-wartet' });
+      content.state = 'loaded';
+      content.onLoaded();
+      laden(content.index);
+    });
+    /* Videos: eigener Folieninhalt. Ziehen über der Steuerleiste bedient das Video, sonst blättert man wie bei Fotos. */
+    let videoUrl = null, abbruch = null;
+    pswp.on('contentLoad', (e) => {
+      const { content } = e;
+      if (content.type !== 'video') return;
+      e.preventDefault();
+      const m = content.data.m;
+      const huelle = h('div', { class: 'video-huelle' });
+      const lade = h('div', { class: 'lade' }, 'Video wird geladen …');
+      const vorschau = h('img', { alt: '', src: content.data.src || null });
+      fuelle(huelle, vorschau, lade);
+      content.element = huelle;
+      content.state = 'loaded';
+      content.onLoaded();
+      content.data.starten = async () => {
+        if (huelle.querySelector('video')) return;
+        if (abbruch) abbruch.abort();
         abbruch = new AbortController();
         try {
           const blob = await NC.holen(m.pfad, { signal: abbruch.signal, fortschritt: (p) => { lade.textContent = `Video wird geladen … ${Math.round(p * 100)} %`; } });
-          if (liste[i] !== m) return;
+          if (videoUrl) URL.revokeObjectURL(videoUrl);
           videoUrl = URL.createObjectURL(blob);
-          const v = h('video', { class: 'weich', src: videoUrl, controls: true, playsinline: true, autoplay: true });
-          fuelle(buehne, v);
-          v.addEventListener('loadeddata', () => { const k = fuss.querySelector('#standbild'); if (k) k.disabled = false; });
-        } catch (e) { if (e.name !== 'AbortError') lade.textContent = 'Video nicht geladen: ' + e.message; }
-        return;
-      }
-      // Erst ein kleines Bild mit echtem Seitenverhältnis in voller Anzeigegröße (unscharf), dann dasselbe scharf:
-      // Größe und Form bleiben gleich, das Bild wird nur „nachgeschärft“.
-      const mittel = await vorschauUrl(m, 512).catch(() => null);
-      if (liste[i] !== m) return;
-      const img = h('img', { class: 'voll' + rein, alt: m.name, src: mittel || null });
-      fuelle(buehne, img);
-      for (const n of [liste[i + 1], liste[i - 1]]) if (n && !n.video) vorschauUrl(n, 512).catch(() => {});
-      try {
-        let gross = null;
-        if (vorschauGeht !== false) gross = await NC.vorschau(m.id, 2048).catch(() => null);
-        if (!gross) gross = await NC.holen(m.pfad);
-        if (liste[i] !== m) return;
-        const u = URL.createObjectURL(gross);
-        const neu = new Image();
-        neu.src = u;
-        await neu.decode().catch(() => {}); // erst fertig entschlüsseln, dann tauschen – kein Flackern
-        if (liste[i] !== m) { URL.revokeObjectURL(u); return; }
-        img.src = u;
-        setTimeout(() => URL.revokeObjectURL(u), 60000);
-      } catch (e) { if (!mittel) fuelle(buehne, h('div', { class: 'lade' }, 'Bild nicht geladen: ' + e.message)); }
-    }
-    function blaettern(r) {
-      const n = i + r;
-      const b = bild();
-      if (n < 0 || n >= liste.length) { if (b) { b.style.transition = uebergang('transform', '--dauer-mittel', '--kurve-blatt'); b.style.transform = ''; } return; }
-      i = n;
-      zeigen(r);
-    }
-    /* Zoomen: zwei Finger, Doppeltippen, Mausrad. Wischen zum Blättern nur, wenn nicht vergrößert. */
-    const zoom = { s: 1, tx: 0, ty: 0 };
-    const finger = new Map();
-    let geste = null;
-    let letzterTipp = null;
-    const bild = () => buehne.querySelector('img.voll');
-    // Höchstens so weit, bis ein Bildpunkt des Originals etwa 4 Bildschirmpunkte groß ist – mindestens 10-fach, höchstens 40-fach
-    function zoomMax(b, r) {
-      const nw = b.naturalWidth || 0, nh = b.naturalHeight || 0;
-      if (!nw || !nh) return 10;
-      const passend = Math.min(r.width / nw, r.height / nh) * (window.devicePixelRatio || 1);
-      return Math.min(40, Math.max(10, 4 / passend));
-    }
-    function zoomSetzen(s, tx, ty, weich) {
-      const b = bild();
-      if (!b) return;
-      const r = buehne.getBoundingClientRect();
-      s = Math.min(zoomMax(b, r), Math.max(1, s));
-      const mx = (r.width * (s - 1)) / 2;
-      const my = (r.height * (s - 1)) / 2;
-      Object.assign(zoom, { s, tx: s === 1 ? 0 : Math.min(mx, Math.max(-mx, tx)), ty: s === 1 ? 0 : Math.min(my, Math.max(-my, ty)) });
-      b.style.transition = weich ? uebergang('transform') : 'none';
-      b.style.transform = zoom.s === 1 ? '' : `translate(${zoom.tx}px, ${zoom.ty}px) scale(${zoom.s})`;
-      if (zoom.s > 1.8) originalNachladen();
-    }
-    // Punkt (Bildschirm) → relativ zur Mitte der Bühne
-    const relativ = (x, y) => { const r = buehne.getBoundingClientRect(); return { x: x - r.left - r.width / 2, y: y - r.top - r.height / 2 }; };
-    // Um einen Punkt herum zoomen: dieser Punkt bleibt unter dem Finger
-    function zoomUm(p, s2, s1 = zoom.s, t1 = { x: zoom.tx, y: zoom.ty }, weich = false) {
-      zoomSetzen(s2, p.x - (s2 * (p.x - t1.x)) / s1, p.y - (s2 * (p.y - t1.y)) / s1, weich);
-    }
-    let originalFuer = null;
-    async function originalNachladen() {
-      const m = liste[i];
-      if (!m || m.video || originalFuer === m.id || m.groesse > 40e6 || vorschauGeht === false) return;
-      originalFuer = m.id;
-      try {
-        const blob = await NC.holen(m.pfad);
-        const u = URL.createObjectURL(blob);
-        const neu = new Image(); neu.src = u; await neu.decode().catch(() => {});
-        const b = bild();
-        if (liste[i] === m && b) { b.src = u; setTimeout(() => URL.revokeObjectURL(u), 60000); } else URL.revokeObjectURL(u);
-      } catch { /* bleibt bei der großen Vorschau */ }
-    }
-    buehne.addEventListener('pointerdown', (e) => {
-      if (e.target.tagName === 'VIDEO') return;
-      buehne.setPointerCapture(e.pointerId);
-      finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const pkt = [...finger.values()];
-      if (pkt.length === 2) {
-        const mitte = relativ((pkt[0].x + pkt[1].x) / 2, (pkt[0].y + pkt[1].y) / 2);
-        geste = { art: 'pinch', d0: Math.hypot(pkt[0].x - pkt[1].x, pkt[0].y - pkt[1].y), s0: zoom.s, t0: { x: zoom.tx, y: zoom.ty }, m0: mitte };
-      } else if (pkt.length === 1) geste = { art: zoom.s > 1 ? 'schieben' : 'wischen', x0: e.clientX, y0: e.clientY, tx0: zoom.tx, ty0: zoom.ty, bewegt: false };
+          const v = h('video', { src: videoUrl, controls: true, playsinline: true, autoplay: true });
+          v.addEventListener('pointerdown', (ev) => { if (ev.offsetY > v.clientHeight - 64) ev.stopPropagation(); });
+          v.addEventListener('loadeddata', () => { aktionen(); });
+          fuelle(huelle, v);
+        } catch (err) { if (err.name !== 'AbortError') lade.textContent = 'Video nicht geladen: ' + err.message; }
+      };
     });
-    buehne.addEventListener('pointermove', (e) => {
-      if (!finger.has(e.pointerId) || !geste) return;
-      finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const pkt = [...finger.values()];
-      if (geste.art === 'pinch' && pkt.length === 2) {
-        const d = Math.hypot(pkt[0].x - pkt[1].x, pkt[0].y - pkt[1].y);
-        const mitte = relativ((pkt[0].x + pkt[1].x) / 2, (pkt[0].y + pkt[1].y) / 2);
-        const s2 = Math.max(1, (geste.s0 * d) / geste.d0);
-        // Zoom um den Startmittelpunkt, dazu Verschiebung um die Bewegung der Fingermitte
-        zoomSetzen(s2, mitte.x - (s2 * (geste.m0.x - geste.t0.x)) / geste.s0, mitte.y - (s2 * (geste.m0.y - geste.t0.y)) / geste.s0);
-      } else if (geste.art === 'schieben') {
-        zoomSetzen(zoom.s, geste.tx0 + e.clientX - geste.x0, geste.ty0 + e.clientY - geste.y0);
-      } else if (geste.art === 'wischen') {
-        const b = bild();
-        const dx = e.clientX - geste.x0;
-        const dy = e.clientY - geste.y0;
-        if (!geste.achse && Math.hypot(dx, dy) > 10) geste.achse = Math.abs(dy) > Math.abs(dx) && dy > 0 ? 'runter' : 'quer';
-        if (b && geste.achse === 'quer') { b.style.transition = 'none'; b.style.transform = `translateX(${dx}px)`; b.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 800)); }
-        if (b && geste.achse === 'runter') {
-          // Bild folgt dem Finger und wird etwas kleiner, dahinter scheint die Galerie durch
-          const y = Math.max(0, dy);
-          geste.letzt = { y, t: e.timeStamp, vy: geste.letzt ? (y - geste.letzt.y) / Math.max(1, e.timeStamp - geste.letzt.t) : 0 };
-          b.style.transition = 'none';
-          b.style.transform = `translate(${dx * 0.6}px, ${y}px) scale(${1 - Math.min(0.3, y / 1200)})`;
-          el.classList.add('zieht');
-          el.style.setProperty('--deckung', String(1 - Math.min(1, y / 360)));
-        }
-      }
-      if (Math.hypot(e.clientX - (geste.x0 || 0), e.clientY - (geste.y0 || 0)) > 10) geste.bewegt = true;
-    });
-    function loslassen(e) {
-      if (!finger.has(e.pointerId)) return;
-      finger.delete(e.pointerId);
-      if (!geste) return;
-      if (geste.art === 'wischen' && finger.size === 0 && geste.achse === 'runter') {
-        const dy = e.clientY - geste.y0;
-        // weit genug oder schnell genug gezogen → zurück in die Galerie, sonst zurückschnappen
-        if (dy > 120 || (dy > 40 && geste.letzt && geste.letzt.vy > 0.6)) zurKachel();
-        else {
-          const b = bild();
-          el.classList.remove('zieht');
-          el.style.setProperty('--deckung', '1');
-          if (b) { b.style.transition = uebergang('transform', '--dauer-mittel', '--kurve-blatt'); b.style.transform = ''; }
-        }
-      } else if (geste.art === 'wischen' && finger.size === 0) {
-        const dx = e.clientX - geste.x0;
-        const dy = e.clientY - geste.y0;
-        const b = bild();
-        const ziel = i + (dx < 0 ? 1 : -1);
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) && ziel >= 0 && ziel < liste.length) {
-          letzterTipp = null;
-          if (b) { b.style.transition = uebergang('transform, opacity', '--dauer-kurz'); b.style.transform = `translateX(${dx < 0 ? -45 : 45}%)`; b.style.opacity = '0'; }
-          blaettern(dx < 0 ? 1 : -1);
-        } else {
-          if (b) { b.style.transition = uebergang('transform, opacity', '--dauer-mittel', '--kurve-blatt'); b.style.transform = ''; b.style.opacity = ''; }
-          if (!geste.bewegt) doppeltipp(e);
-        }
-      } else if (geste.art === 'schieben' && finger.size === 0 && !geste.bewegt) doppeltipp(e);
-      if (geste.art === 'pinch' && zoom.s < 1.05) zoomSetzen(1, 0, 0, true);
-      if (finger.size === 0) geste = null;
-      else if (finger.size === 1) { const [p0] = [...finger.values()]; geste = { art: zoom.s > 1 ? 'schieben' : 'wischen', x0: p0.x, y0: p0.y, tx0: zoom.tx, ty0: zoom.ty, bewegt: true }; }
+
+    /* Eigene Oberfläche: Kopf (Schließen, Datum, Info) und Fuß (Aktionen), Info-Fläche zum Hochwischen */
+    const titel = h('div', { class: 'ansicht-titel' });
+    const info = h('div', { class: 'info', 'aria-hidden': 'true' });
+    const fuss = h('div', { class: 'ansicht-fuss' });
+    const infoKnopf = h('button', { class: 'rund', 'aria-label': 'Informationen', 'aria-pressed': 'false', onclick: () => infoUmschalten() }, ic('info', 20));
+    function infoUmschalten(an) {
+      const offen = info.classList.toggle('offen', an);
+      info.setAttribute('aria-hidden', String(!offen)); infoKnopf.setAttribute('aria-pressed', String(offen)); infoKnopf.classList.toggle('an', offen);
     }
-    function doppeltipp(e) {
-      const jetzt = Date.now();
-      if (letzterTipp && jetzt - letzterTipp.t < 320 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 40) {
-        letzterTipp = null;
-        if (zoom.s > 1) zoomSetzen(1, 0, 0, true); else zoomUm(relativ(e.clientX, e.clientY), 2.5, 1, { x: 0, y: 0 }, true);
-      } else letzterTipp = { t: jetzt, x: e.clientX, y: e.clientY };
-    }
-    buehne.addEventListener('pointerup', loslassen);
-    buehne.addEventListener('pointercancel', loslassen);
-    buehne.addEventListener('wheel', (e) => {
-      if (!bild()) return;
-      e.preventDefault();
-      zoomUm(relativ(e.clientX, e.clientY), zoom.s * Math.exp(-e.deltaY * 0.0018));
-    }, { passive: false });
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') blaettern(1);
-      if (e.key === 'ArrowLeft') blaettern(-1);
-      if (e.key === 'Escape') zu();
-      if (e.key === 'i') infoKnopf.click();
-      if (e.key === '+' || e.key === '=') zoomUm({ x: 0, y: 0 }, zoom.s * 1.5, zoom.s, { x: zoom.tx, y: zoom.ty }, true);
-      if (e.key === '-') zoomUm({ x: 0, y: 0 }, zoom.s / 1.5, zoom.s, { x: zoom.tx, y: zoom.ty }, true);
-      if (e.key === '0') zoomSetzen(1, 0, 0, true);
+    pswp.on('uiRegister', () => {
+      pswp.ui.registerElement({ name: 'suwar-kopf', appendTo: 'root', order: 1, onInit: (el) => {
+        el.classList.add('ansicht-kopf');
+        fuelle(el, h('button', { class: 'rund', 'aria-label': 'Schließen', onclick: () => pswp.close() }, ic('zurueck', 20)), titel, infoKnopf);
+      } });
+      pswp.ui.registerElement({ name: 'suwar-info', appendTo: 'root', order: 2, onInit: (el) => { el.classList.add('info-ebene'); el.append(info); } });
+      pswp.ui.registerElement({ name: 'suwar-fuss', appendTo: 'root', order: 3, onInit: (el) => { el.classList.add('fuss-ebene'); el.append(fuss); } });
     });
-    async function standbild(m) {
-      const v = buehne.querySelector('video');
+    const aktuell = () => daten[pswp.currIndex] && daten[pswp.currIndex].m;
+    function aktionen() {
+      const m = aktuell();
+      if (!m) return;
+      const vid = pswp.currSlide && pswp.currSlide.content.element && pswp.currSlide.content.element.querySelector && pswp.currSlide.content.element.querySelector('video');
+      fuelle(fuss,
+        h('button', { onclick: () => teilenBlatt([m.id]) }, ic('geteilt'), 'Link'),
+        h('button', { onclick: () => zuordnenBlatt([m.id], () => { geaendert = true; anzeigen(); }) }, ic('tag'), 'Zuordnen'),
+        m.video ? h('button', { disabled: !(vid && vid.videoWidth), onclick: () => standbild(m, vid) }, ic('kamera'), 'Standbild') : null,
+        h('button', { onclick: () => herunterladen([m.id]) }, ic('laden'), 'Laden'),
+        h('button', { onclick: () => loeschenFragen([m.id], entfernt) }, ic('papierkorb'), 'Löschen'));
+    }
+    function anzeigen() {
+      const m = aktuell();
+      if (!m) return;
+      fuelle(titel, h('b', null, datumKurz(m.datum)), h('span', null, `${pswp.currIndex + 1} von ${daten.length} · ${m.art}`));
+      const orte = Medien.orteVon(m);
+      const werte = [...Medien.tagsVon(m.id)].map((t) => t.split(':')[1]);
+      fuelle(info, h('span', null, m.name), h('span', null, groesseText(m.groesse)), m.breite ? h('span', null, `${m.breite} × ${m.hoehe}`) : null, h('span', null, m.ordner),
+        orte.length ? h('span', null, 'Ort: ' + orte.join(', ')) : null, werte.length ? h('span', null, werte.join(', ')) : null, Medien.personenVon(m.id).map((p) => h('span', null, p.name)));
+      aktionen();
+    }
+    function entfernt() {
+      geaendert = true;
+      const k = pswp.currIndex;
+      daten.splice(k, 1); liste.splice(k, 1);
+      if (!daten.length) { pswp.close(); return; }
+      // Folien neu aufbauen; PhotoSwipe liest die Anzahl jedes Mal aus dataSource
+      for (const j of [k - 1, k, k + 1]) if (j >= 0 && j < daten.length) pswp.refreshSlideContent(j);
+      if (k >= daten.length) pswp.goTo(daten.length - 1); else { anzeigen(); laden(k); }
+    }
+    pswp.on('change', () => {
+      infoUmschalten(false);
+      if (abbruch) abbruch.abort();
+      anzeigen();
+      const k = pswp.currIndex;
+      laden(k); laden(k + 1); laden(k - 1);
+      const d = daten[k];
+      if (d && d.starten) d.starten();
+    });
+    pswp.on('contentActivate', ({ content }) => { if (content.data.starten) content.data.starten(); });
+    // Hochwischen zeigt die Infos (statt zu schließen); Runterziehen schließt wie gewohnt
+    // (panY ist die Bildlage, nicht der Fingerweg – deshalb den Weg seit dem Aufsetzen selbst messen)
+    let fingerStart = 0;
+    pswp.on('pointerDown', ({ originalEvent }) => { fingerStart = originalEvent.clientY; });
+    pswp.on('verticalDrag', (e) => { const weg = pswp.gestures.p1.y - fingerStart; if (weg < 0) { e.preventDefault(); if (weg < -40) infoUmschalten(true); } });
+    // Bei starkem Zoom das Original laden
+    pswp.on('zoomPanUpdate', ({ slide }) => { if (slide === pswp.currSlide && slide.currZoomLevel > slide.zoomLevels.fit * 2) originalLaden(slide.index); });
+    pswp.on('keydown', (e) => { if (e.originalEvent.key === 'i') { e.preventDefault(); infoUmschalten(); } });
+    // Beim Schließen die Galerie so scrollen, dass die Kachel sichtbar ist – dorthin fliegt das Bild zurück
+    pswp.on('close', () => {
+      const m = aktuell();
+      kachelZeigen(m);
+      if (ebenen.length && ebenen[ebenen.length - 1].el === anker) history.back();
+    });
+    pswp.on('destroy', () => {
+      ansichtOffen = null;
+      if (abbruch) abbruch.abort();
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      setTimeout(() => { for (const q of quellen.values()) for (const u of [q.gross, q.original]) if (u && u.startsWith('blob:')) URL.revokeObjectURL(u); }, 1000);
+      document.documentElement.classList.remove('ansicht-offen');
+      if (geaendert) { const y = scrollY; rasterNeu(); window.scrollTo({ top: y, behavior: 'instant' }); }
+      const zuletzt = aktuell();
+      const k = zuletzt && rasterEl && rasterEl.querySelector(`.kachel[data-id="${CSS.escape(zuletzt.id)}"]`);
+      if (k) k.focus({ preventScroll: true });
+    });
+    async function standbild(m, v) {
       if (!v || !v.videoWidth) return;
       v.pause();
       const c = document.createElement('canvas');
@@ -686,40 +723,22 @@
         const name = await NC.freierName(m.ordner, `${stamm}_standbild_${pad(Math.floor(zeit / 60))}-${pad(zeit % 60)}.jpg`);
         await NC.hochladen(`${m.ordner}/${name}`, blob, { typ: 'image/jpeg', mtime: m.datum + zeit * 1000 });
         const neu = await dateiAlsMedium(`${m.ordner}/${name}`);
-        if (neu) Medien.lokalHinzufuegen(neu);
+        if (neu) { Medien.lokalHinzufuegen(neu); geaendert = true; }
         toast('Standbild gespeichert: ' + name);
       } catch (e) { fehler(e); }
     }
-    // Schließen per Herunterziehen: Galerie an die Stelle des Fotos scrollen, Bild fliegt in seine Kachel
-    let fliegt = false;
-    function zurKachel() {
-      if (fliegt) return;
-      fliegt = true;
-      const m = liste[i];
-      const b = bild();
-      const k = kachelZeigen(m);
-      el.classList.remove('zieht');
-      el.classList.add('fliegt');
-      if (!b || !k || wenigBewegung()) { zu(); return; }
-      // Ziel in Koordinaten der unverschobenen Bühne: Mitte auf die Kachelmitte, Bild deckt die Kachel ab
-      const r0 = buehne.getBoundingClientRect();
-      const v = b.naturalWidth && b.naturalHeight ? b.naturalWidth / b.naturalHeight : 1;
-      const breit = Math.min(r0.width, r0.height * v), hoch = breit / v; // sichtbares Bild (contain)
-      const t = k.getBoundingClientRect();
-      const ziel = `translate(${t.left + t.width / 2 - (r0.left + r0.width / 2)}px, ${t.top + t.height / 2 - (r0.top + r0.height / 2)}px) scale(${Math.min(t.width / breit, t.height / hoch)})`; // passt in die Kachel, ragt nicht darüber hinaus
-      const jetzt = getComputedStyle(b).transform;
-      b.style.transition = 'none';
-      const flug = b.animate([
-        { transform: jetzt === 'none' ? 'translate(0px, 0px) scale(1)' : jetzt, opacity: 1 },
-        { transform: ziel, opacity: 1, offset: 0.75 },
-        { transform: ziel, opacity: 0 },
-      ], { duration: dauer('--dauer-lang'), easing: token('--kurve-standard'), fill: 'forwards' });
-      el.style.setProperty('--deckung', '0');
-      flug.finished.then(zu, zu);
-    }
-    const zu = ebeneOeffnen(el, () => { aufraeumen(); rasterNeu(); kachelZeigen(liste[i]); });
-    el.focus();
-    zeigen();
+    // Zurück-Taste des Handys: eine unsichtbare Ebene im Verlauf, die die Ansicht schließt
+    const anker = h('span', { class: 'versteckt', 'data-ansicht': '' });
+    ebeneOeffnen(anker, () => { if (ansichtOffen === pswp && !pswp.isDestroying) pswp.close(); });
+    document.documentElement.classList.add('ansicht-offen');
+    laden(start).then(() => { if (daten[start] && halter(start)) anzeigen(); });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Tasten gehen an die Ansicht, nicht ans Suchfeld
+    pswp.init();
+    pswp.element.setAttribute('aria-label', 'Großansicht'); // PhotoSwipe setzt role=dialog ohne Namen
+    if (pswp.element) pswp.element.focus({ preventScroll: true });
+    anzeigen();
+    laden(start + 1); laden(start - 1);
+    if (daten[start].starten) daten[start].starten();
   }
 
   /* ----- Zuordnen (Kategorien und Personen) ----- */
@@ -738,7 +757,7 @@
           const an = alle((id) => (z.personen.fotos[id] || []).includes(p.id));
           return h('button', { class: 'chip' + (an ? ' an' : ''), 'aria-pressed': String(an), onclick: async () => { try { await Medien.personSetzen(ids, p.id, !an); neu(); } catch (e) { fehler(e); } } }, p.name);
         }), h('button', { class: 'chip text', onclick: async () => {
-          const name = (prompt('Name der Person') || '').trim();
+          const name = await eingabe('Neue Person', { knopf: 'Hinzufügen' });
           if (!name) return;
           try { const p = await Medien.personAnlegen(name); await Medien.personSetzen(ids, p.id, true); neu(); } catch (e) { fehler(e); }
         } }, '+ Person')));
@@ -799,7 +818,7 @@
     const formular = h('div', { class: 'karte' },
       h('label', { class: 'feld' }, 'Name für Ordner und Gästeseite', name),
       h('label', { class: 'feld' }, 'Passwort (optional)', passwort),
-      h('label', { class: 'haken' }, standort, 'Standort mitgeben'),
+      h('label', { class: 'haken' }, h('span', null, 'Standort mitgeben'), standort),
       h('p', { class: 'hinweis' }, ic('standort', 16), h('span', null, 'Ohne Häkchen entfernt Suwar den Standort aus Kopien in /Fotos/Geteilt. Deine Originale bleiben unverändert. Gäste laden Originalgröße.')),
       los);
     let fertig = false;
@@ -857,7 +876,7 @@
   }
   function linkKarte(e) {
     const haupt = e.gast || e.url;
-    const kopieren = async (text) => { try { await navigator.clipboard.writeText(text); toast('Link kopiert'); } catch { prompt('Link kopieren:', text); } };
+    const kopieren = async (text) => { try { await navigator.clipboard.writeText(text); toast('Link kopiert'); } catch { blatt('Link kopieren', [h('label', { class: 'feld' }, 'Gedrückt halten und kopieren', h('input', { type: 'text', value: text, readonly: true, onfocus: (e) => e.target.select() }))]); } };
     return h('div', { class: 'karte' },
       h('h2', null, e.name),
       h('p', null, `${e.anzahl} Dateien · ${e.passwort ? 'mit Passwort (Gäste sehen die Nextcloud-Seite)' : 'ohne Passwort'} · ${datumKurz(e.erstellt)}`),
@@ -918,7 +937,7 @@
     const kopf = h('header', { class: 'kopf' },
       h('div', { class: 'kopf-zeile' }, h('h1', null, 'Aufräumen'), h('span', { class: 'klein' }, gesamt ? `${Math.min(a.index + 1, gesamt)} / ${gesamt}` : '')),
       h('div', { class: 'chips' }, Object.entries(MENGEN).map(([id, [text]]) => h('button', { class: 'chip' + (a.menge === id ? ' an' : ''), 'aria-pressed': String(a.menge === id), onclick: () => { a.menge = id; aufrStarten(); zeichne(); } }, text))),
-      h('div', { class: 'fortschritt', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(gesamt), 'aria-valuenow': String(a.index) }, (() => { const d = h('div'); d.style.transform = `scaleX(${gesamt ? a.index / gesamt : 0})`; return d; })()));
+      h('div', { class: 'fortschritt', role: 'progressbar', 'aria-label': 'Fortschritt', 'aria-valuemin': '0', 'aria-valuemax': String(gesamt), 'aria-valuenow': String(a.index) }, (() => { const d = h('div'); d.style.transform = `scaleX(${gesamt ? a.index / gesamt : 0})`; return d; })()));
     if (!m) {
       return [kopf, h('main', { class: 'aufraeumen' }, h('div', { class: 'leer' }, h('h2', null, gesamt ? 'Fertig für heute' : 'Hier ist alles geprüft'),
         gesamt ? `${a.verlauf.filter((v) => v.aktion === 'weg').length} gelöscht, ${a.verlauf.filter((v) => v.aktion === 'bleibt').length} behalten.` : `In „${MENGEN[a.menge][0]}“ gibt es nichts Ungeprüftes.`,
@@ -1041,8 +1060,8 @@
           h('p', null, 'Der Bauplan liegt in /Fotos/.fotoapp/kategorien.json. Neue Kategorien erscheinen sofort in Filter und Aufräum-Modus.'),
           h('div', { class: 'liste' }, b.kategorien.map((k) => h('div', null,
             h('div', { class: 'wachsen' }, h('b', null, k.name), h('div', { class: 'chips' }, k.werte.map((w) => h('button', { class: 'chip', 'aria-label': `${w} entfernen`, onclick: () => speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); x.werte = x.werte.filter((v) => v !== w); }) }, w, ' ✕')),
-              h('button', { class: 'chip text', onclick: () => { const w = (prompt(`Neuer Wert für ${k.name}`) || '').trim(); if (w) speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); if (!x.werte.includes(w)) x.werte.push(w); }); } }, '+ Wert'))),
-            h('button', { class: 'rund klein', 'aria-label': `Kategorie ${k.name} entfernen`, onclick: () => { if (confirm(`Kategorie „${k.name}“ entfernen? Vorhandene Tags bleiben in der Nextcloud.`)) speichern((d) => { d.kategorien = d.kategorien.filter((y) => y.id !== k.id); }); } }, ic('x', 18))))),
+              h('button', { class: 'chip text', onclick: async () => { const w = await eingabe(`Neuer Wert für ${k.name}`, { beschriftung: 'Wert', knopf: 'Hinzufügen' }); if (w) speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); if (!x.werte.includes(w)) x.werte.push(w); }); } }, '+ Wert'))),
+            h('button', { class: 'rund klein', 'aria-label': `Kategorie ${k.name} entfernen`, onclick: async () => { if (await rueckfrage(`Kategorie „${k.name}“ entfernen?`, 'Vorhandene Tags bleiben in der Nextcloud.', 'Entfernen')) speichern((d) => { d.kategorien = d.kategorien.filter((y) => y.id !== k.id); }); } }, ic('x', 18))))),
           h('label', { class: 'feld' }, 'Neue Kategorie', neueKat), h('label', { class: 'feld' }, 'Werte (mit Komma getrennt)', neueWerte),
           h('button', { class: 'knopf', onclick: () => {
             const name = neueKat.value.trim();
@@ -1053,8 +1072,8 @@
           } }, 'Kategorie hinzufügen')),
         h('section', { class: 'karte' }, h('h2', null, 'Personen'),
           h('p', null, 'Namen stehen in /Fotos/.fotoapp/personen.json – nicht als Nextcloud-Tags, damit andere Benutzer sie nicht sehen. Automatische Gesichtserkennung folgt in Baustein 8.'),
-          h('div', { class: 'chips' }, z.personen.personen.map((p) => h('button', { class: 'chip', onclick: () => {
-            const neu = prompt('Name ändern (leer = löschen)', p.name);
+          h('div', { class: 'chips' }, z.personen.personen.map((p) => h('button', { class: 'chip', onclick: async () => {
+            const neu = await eingabe('Name ändern', { wert: p.name, beschriftung: 'Name (leer lassen = Person löschen)', leerErlaubt: true });
             if (neu === null) return;
             Medien.personenAendern((d) => { if (neu.trim()) { const x = d.personen.find((y) => y.id === p.id); if (x) x.name = neu.trim(); } else { d.personen = d.personen.filter((y) => y.id !== p.id); for (const k of Object.keys(d.fotos)) { d.fotos[k] = d.fotos[k].filter((v) => v !== p.id); if (!d.fotos[k].length) delete d.fotos[k]; } } }).then(zeichne).catch(fehler);
           } }, p.name))),
@@ -1089,7 +1108,7 @@
         h('section', { class: 'karte' }, h('h2', null, 'Konto'),
           h('p', null, `${NC.konto.uid || NC.konto.user} auf ${NC.konto.server}`),
           h('button', { class: 'knopf gefahr', onclick: async () => {
-            if (!confirm('Abmelden? Zugangsdaten und Zwischenspeicher auf diesem Gerät werden gelöscht.')) return;
+            if (!await rueckfrage('Abmelden?', 'Zugangsdaten und Zwischenspeicher auf diesem Gerät werden gelöscht.', 'Abmelden')) return;
             kontoSpeichern(null); NC.setze(null); Medien.zuruecksetzen(); SuwarLogo.gebeteSetzen(null);
             try { await caches.delete('suwar-vorschau'); indexedDB.deleteDatabase('suwar'); } catch { /* egal */ }
             location.hash = ''; location.reload();
