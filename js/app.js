@@ -2,7 +2,7 @@
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
 /* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.12';
+  const VERSION = '0.1.13';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);

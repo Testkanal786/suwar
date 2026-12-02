@@ -61,13 +61,44 @@
     return z;
   }
 
-  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-  const mischen = (a, b, t) => '#' + hex(a).map((x, i) => Math.round(x + (hex(b)[i] - x) * t).toString(16).padStart(2, '0')).join('');
+  // Farben im OKLab-Raum mischen: Übergänge bleiben gleich hell und werden nicht grau-matschig wie bei RGB-Mischung
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const srgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  function oklab(c) {
+    const [r, g, b] = hex(c).map(lin);
+    const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+      0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  function ausOklab([L, A, B]) {
+    const [l, m, s] = [L + 0.3963377774 * A + 0.2158037573 * B, L - 0.1055613458 * A - 0.0638541728 * B, L - 0.0894841775 * A - 1.291485548 * B].map((x) => x ** 3);
+    return '#' + [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map((v) => Math.round(klemme(srgb(klemme(v))) * 255).toString(16).padStart(2, '0')).join('');
+  }
+  function mischen(a, b, t) {
+    if (a === b || t <= 0) return a.toLowerCase();
+    if (t >= 1) return b.toLowerCase();
+    const x = oklab(a), y = oklab(b);
+    return ausOklab(x.map((v, i) => v + (y[i] - v) * t));
+  }
+
+  // Bergkante: Höhe (y) des Berges an der Stelle x – die Sonne geht genau dahinter auf und unter
+  const KANTE = [[35, 57.25], [44.75, 49.25], [52.25, 56.75], [56.3, 52.7], [65, 60.5]];
+  function kante(x) {
+    for (let i = 0; i < KANTE.length - 1; i++) {
+      const [x0, y0] = KANTE[i], [x1, y1] = KANTE[i + 1];
+      if (x <= x1) return y0 + (y1 - y0) * klemme((x - x0) / (x1 - x0));
+    }
+    return KANTE[KANTE.length - 1][1];
+  }
+  const SONNE_R = 3.6;
 
   // Alles, was das Logo zu einem Zeitpunkt zeigt. Ohne Zeiten: der Mittagshimmel wie im App-Symbol.
   function zustand(ms = Date.now(), tage) {
     const z = tagZeiten(ms, tage);
-    if (!z) return { ...FARBEN.tag, sonneY: 44, sonneSicht: 1, nacht: 0, phase: null, zeiten: null };
+    if (!z) return { ...FARBEN.tag, sonneX: 50, sonneY: 42, sonneSicht: 1, nacht: 0, phase: null, zeiten: null };
     const { fajr, aufgang: a, dhuhr: m, asr, untergang: u, isha } = z;
     const marken = [
       [fajr, 'nacht'], [fajr + 0.55 * (a - fajr), 'daemmerung'], [a, 'morgen'], [a + 0.4 * (m - a), 'tag'],
@@ -83,10 +114,14 @@
         break;
       }
     }
-    // Sonne: Bogen von Sonnenaufgang bis Maghrib, mittags oben; davor und danach sinkt sie hinter den Berg
-    const hoehe = ms >= a && ms <= u ? 13 * Math.sin(Math.PI * (ms - a) / (u - a)) : -0.4 * (Math.min(Math.abs(ms - a), Math.abs(ms - u)) / MIN);
-    const sonneY = 55 - klemme(hoehe, -8, 13);
-    const sonneSicht = klemme((hoehe + 3) / 1.5); // nach etwa 7 Minuten ganz hinter dem Berg
+    // Sonne: Bogen von links (Aufgang) nach rechts (Maghrib), mittags oben. Zu Aufgang und Maghrib steht sie
+    // genau hinter der Bergkante; davor und danach sinkt sie weiter ab. Der Berg verdeckt sie – kein Ausblenden.
+    const p = (ms - a) / (u - a);
+    const sonneX = 39 + 22 * klemme(p, -0.1, 1.1);
+    const horizont = kante(sonneX) + SONNE_R;
+    const tief = Math.min(Math.abs(ms - a), Math.abs(ms - u)) / MIN; // Minuten vor Aufgang / nach Untergang
+    const sonneY = p >= 0 && p <= 1 ? horizont - (horizont - 42) * Math.sin(Math.PI * p) : Math.min(horizont + 0.25 * tief, 72);
+    const sonneSicht = klemme((horizont - sonneY) / (2 * SONNE_R)); // Anteil über der Bergkante
     // Mond und Sterne: erst, wenn die Sonne weg ist (frühestens 8 min nach Maghrib), voll zu Isha;
     // morgens ab Fajr verblassend, weg spätestens 8 min bevor die Sonne auftaucht
     const abendAb = Math.max(u + 8 * MIN, u + 0.55 * (isha - u)), abendVoll = Math.max(isha, abendAb + MIN);
@@ -99,7 +134,28 @@
     nacht *= 1 - sonneSicht;
     const phase = ms < fajr || ms >= isha ? 'Nacht · Isha' : ms < a ? 'Morgengrauen · Fajr' : ms < m ? 'Vormittag'
       : ms < asr ? 'Mittag · Dhuhr' : ms < u ? 'Nachmittag · Asr' : 'Abend · Maghrib';
-    return { ...farben, sonneY, sonneSicht, nacht, phase, zeiten: z };
+    return { ...farben, sonneX, sonneY, sonneSicht, nacht, phase, zeiten: z };
+  }
+
+  // Für das Abspielen: liefert zu einem Fortschritt 0…1 die Uhrzeit, so dass sich das Bild gleichmäßig verändert.
+  // Dazu den Tag in 4-Minuten-Schritten abtasten und die sichtbare Veränderung je Schritt aufsummieren.
+  function zeitweg(von, schritte = 360) {
+    const merkmal = (z) => [...oklab(z.himmel), ...oklab(z.berg), z.sonneSicht * z.sonneX / 20, z.sonneSicht * z.sonneY / 20, z.sonneSicht, z.nacht].map((v, i) => (i < 6 ? v * 3 : v));
+    const summe = [0];
+    let alt = merkmal(zustand(von));
+    for (let i = 1; i <= schritte; i++) {
+      const neu = merkmal(zustand(von + (i / schritte) * 24 * STUNDE));
+      summe.push(summe[i - 1] + Math.hypot(...neu.map((v, k) => v - alt[k])) + 0.004); // + Grundtempo, damit nichts stehen bleibt
+      alt = neu;
+    }
+    const gesamt = summe[schritte];
+    return (x) => {
+      const ziel = x * gesamt;
+      let lo = 0, hi = schritte;
+      while (hi - lo > 1) { const mitte = (lo + hi) >> 1; if (summe[mitte] < ziel) lo = mitte; else hi = mitte; }
+      const t = (ziel - summe[lo]) / ((summe[hi] - summe[lo]) || 1);
+      return von + ((lo + klemme(t)) / schritte) * 24 * STUNDE;
+    };
   }
 
   /* ---------- Zeichnung (nur im Browser) ---------- */
@@ -108,7 +164,8 @@
   const lebende = new Set();
 
   function svgText(n, { groesse, kachel, schmuck, funkeln }) {
-    const blink = (r, i) => funkeln ? `<animate attributeName="r" values="${r};${(r * 1.6).toFixed(2)};${r}" dur="${(1.6 + i * 0.35).toFixed(2)}s" repeatCount="indefinite"/>` : '';
+    // Funkeln: sanft über die Deckkraft, jeder Stern mit eigener Dauer und Versatz – nie alle im Gleichtakt
+    const blink = (r, i) => funkeln ? `<animate attributeName="opacity" values="1;0.35;1" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="${(2.6 + i * 0.7).toFixed(1)}s" begin="-${(i * 0.9).toFixed(1)}s" repeatCount="indefinite"/>` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${kachel ? '0 0 100 100' : '13.5 13.5 73 73'}" width="${groesse}" height="${groesse}" ${schmuck ? 'aria-hidden="true"' : 'role="img" aria-label="Suwar"'}>`
       + (kachel ? '<rect x="1.25" y="1.25" width="97.5" height="97.5" rx="22.5" fill="#FFFFFF" stroke="#D9D9D4" stroke-width="2.5"/>' : '')
       + `<g fill="${BLAU}"><rect x="25" y="25" width="50" height="50" rx="4"/><rect x="25" y="25" width="50" height="50" rx="4" transform="rotate(45 50 50)"/></g>`
@@ -117,7 +174,7 @@
       + `<g clip-path="url(#suwar-blick-${n})"><rect data-r="himmel" x="35" y="35" width="30" height="30"/>`
       + `<g data-r="nacht">${STERNE.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#F5EFE3">${blink(r, i)}</circle>`).join('')}`
       + `<g data-r="mond"><circle cx="56" cy="44" r="4.2" fill="#F5EFE3" mask="url(#suwar-mond-${n})"/></g></g>`
-      + `<circle data-r="sonne" cx="56" cy="44" r="3.6"/><path data-r="berg" d="${BERG}"/></g></svg>`;
+      + `<circle data-r="sonne" cx="50" cy="42" r="${SONNE_R}"/><path data-r="berg" d="${BERG}"/></g></svg>`;
   }
   const teile = (el) => Object.fromEntries(['himmel', 'berg', 'sonne', 'nacht', 'mond'].map((k) => [k, el.querySelector(`[data-r="${k}"]`)]));
 
@@ -125,10 +182,11 @@
     r.himmel.setAttribute('fill', z.himmel);
     r.berg.setAttribute('fill', z.berg);
     r.sonne.setAttribute('fill', z.sonne);
+    r.sonne.setAttribute('cx', z.sonneX.toFixed(2));
     r.sonne.setAttribute('cy', z.sonneY.toFixed(2));
-    r.sonne.setAttribute('opacity', z.sonneSicht.toFixed(3));
     r.nacht.setAttribute('opacity', z.nacht.toFixed(3));
-    r.mond.setAttribute('transform', `translate(0 ${((1 - z.nacht) * 7).toFixed(2)})`);
+    // Der Mond steigt mit der Nacht hinter dem Berg auf und sinkt morgens wieder ab
+    r.mond.setAttribute('transform', `translate(${((1 - z.nacht) * 3).toFixed(2)} ${((1 - z.nacht) * 12).toFixed(2)})`);
   }
 
   // Ein Logo erstellen. groesse in Pixeln; kachel = mit weißer Kachel wie das App-Symbol; schmuck = für Vorlesehilfen ausblenden
@@ -137,27 +195,45 @@
     const doc = new global.DOMParser().parseFromString(svgText(n, { groesse, kachel, schmuck, funkeln: !ruhig() }), 'image/svg+xml');
     const el = global.document.importNode(doc.documentElement, true);
     const r = teile(el);
-    let spielt = null;
+    let spielt = null, zuletzt = null;
     const logo = {
       el,
       zeichne(ms = Date.now()) {
         const z = zustand(ms);
         anwenden(r, z);
+        zuletzt = ms;
         if (!schmuck) el.setAttribute('aria-label', z.phase ? `Suwar – Himmel jetzt: ${z.phase}` : 'Suwar');
         return z;
       },
       // Einen ganzen Tag ablaufen lassen (von jetzt bis jetzt), danach wieder die echte Tageszeit
-      abspielen(dauer = 8000) {
+      // Die Uhrzeit läuft nicht gleichmäßig: Ruhige Stunden (tiefe Nacht, heller Mittag) werden übersprungen,
+      // Morgen- und Abenddämmerung bekommen Zeit. So sieht man jede Veränderung, ohne dass es ruckt.
+      abspielen(dauer = 7000) {
         if (ruhig() || spielt || !zustand().zeiten) return;
-        const start = performance.now(), jetzt = Date.now();
+        const jetzt = Date.now(), weg = zeitweg(jetzt);
+        const start = performance.now();
         const schritt = (t) => {
           const x = klemme((t - start) / dauer);
-          anwenden(r, zustand(jetzt + (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2) * 24 * STUNDE));
+          anwenden(r, zustand(weg(-(Math.cos(Math.PI * x) - 1) / 2)));
           if (x < 1 && el.isConnected) spielt = requestAnimationFrame(schritt);
           else { spielt = null; logo.zeichne(); }
         };
         spielt = requestAnimationFrame(schritt);
       },
+    };
+    // Kehrt man nach längerer Zeit in die App zurück, springt der Himmel nicht, sondern läuft kurz zur jetzigen Zeit
+    logo.nachziehen = () => {
+      const jetzt = Date.now(), von = zuletzt;
+      if (spielt || ruhig() || von === null || jetzt - von < 5 * MIN || jetzt - von > 24 * STUNDE || !el.isConnected) { if (!spielt) logo.zeichne(jetzt); return; }
+      const spanne = (jetzt - von) / (24 * STUNDE);
+      const dauer = 600 + 900 * Math.min(1, spanne * 4), start = performance.now();
+      const schritt = (t) => {
+        const x = klemme((t - start) / dauer);
+        anwenden(r, zustand(von + (jetzt - von) * (1 - (1 - x) ** 3))); // Ausrollen wie --kurve-standard
+        if (x < 1 && el.isConnected) spielt = requestAnimationFrame(schritt);
+        else { spielt = null; logo.zeichne(jetzt); }
+      };
+      spielt = requestAnimationFrame(schritt);
     };
     logo.zeichne();
     lebende.add(logo);
@@ -176,7 +252,7 @@
 
   function alleNeu() {
     if (!global.document) return;
-    for (const l of lebende) if (!l.el.isConnected) lebende.delete(l); else l.zeichne();
+    for (const l of lebende) if (!l.el.isConnected) lebende.delete(l); else l.nachziehen();
     favicon();
   }
 
@@ -204,5 +280,5 @@
     global.document.addEventListener('visibilitychange', () => { if (global.document.visibilityState === 'visible') alleNeu(); });
   }
 
-  global.SuwarLogo = { erstellen, zustand, tagZeiten, gebete, gebeteSetzen, FARBEN };
+  global.SuwarLogo = { erstellen, zustand, zeitweg, tagZeiten, gebete, gebeteSetzen, FARBEN };
 })(typeof window !== 'undefined' ? window : globalThis);
