@@ -146,7 +146,9 @@ try:
         page.get_by_role('button', name='Behalten').click()
         expect(page.locator('.kopf .klein')).to_have_text('2 / 3')
         page.get_by_role('button', name='Löschen').click()
-        page.locator('.toast').get_by_role('button', name='Rückgängig').click()
+        page.wait_for_timeout(400)
+        assert page.locator('.toast:has-text("Gelöscht")').count() == 0, 'nach dem Löschen keine Meldung – Rückgängig steht in der Knopfreihe'
+        page.locator('.entscheiden').get_by_role('button', name='Rückgängig').click()
         expect(page.locator('.kopf .klein')).to_have_text('2 / 3')
         page.get_by_role('button', name='Löschen').click()
         vorher = len([x for x in liste() if x.startswith('/Fotos/Screenshots/') and x.endswith('.jpg')])

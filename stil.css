@@ -217,7 +217,7 @@ code { background: var(--flaeche); padding: 0 4px; border-radius: var(--radius);
 .marke-rot { padding: 4px 8px; border-radius: var(--radius); background: var(--flaeche); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* Hinweis unten */
-.toast { position: fixed; left: 50%; bottom: calc(96px + var(--sicher-unten)); transform: translateX(-50%); z-index: 50; background: var(--text); color: var(--auf-text); padding: 8px 16px; min-height: 48px; border-radius: var(--radius); font-size: 15px; display: flex; gap: 16px; align-items: center; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(96px + var(--sicher-unten)); transform: translateX(-50%); z-index: 50; background: var(--text); color: var(--auf-text); padding: 8px 16px; min-height: 48px; border-radius: var(--radius); font-size: 15px; display: flex; gap: 16px; align-items: center; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; }
 .toast button { background: none; border: none; color: var(--auf-text); font-weight: 600; text-decoration: underline; padding: 0; min-height: 48px; }
 
 /* Anmeldung */

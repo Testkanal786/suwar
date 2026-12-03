@@ -2,7 +2,7 @@
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
 /* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.13';
+  const VERSION = '0.1.14';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);
@@ -45,6 +45,10 @@
   function toast(text, aktion) {
     document.querySelectorAll('.toast').forEach((t) => t.remove());
     const el = h('div', { class: 'toast', role: 'status' }, h('span', null, text), aktion && h('button', { onclick: () => { el.remove(); aktion.fn(); } }, aktion.text));
+    // Meldungen verdecken nie Bedienelemente: Markiert eine Seite einen Platz (data-meldung, z. B. über dem Foto
+    // im Aufräumen, wo unten Knöpfe liegen), erscheint die Meldung dort statt über der unteren Leiste
+    const platz = [...document.querySelectorAll('[data-meldung]')].filter((x) => x.getClientRects().length).pop();
+    if (platz && !document.documentElement.classList.contains('ansicht-offen')) { el.style.top = `${Math.max(8, platz.getBoundingClientRect().top + 8)}px`; el.style.bottom = 'auto'; }
     document.body.append(el);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => wegAnimieren(el), aktion ? 7000 : 3500);
@@ -987,7 +991,7 @@
       h('button', { class: 'chip', onclick: () => zuordnenBlatt([m.id], zeichne) }, '+ Person'));
     return [kopf,
       h('main', { class: 'aufraeumen' },
-        h('div', { class: 'stapel' }, h('div', { class: 'hinten' }), karte, h('div', { class: 'wisch-hinweis' }, h('span', null, '← wischen: löschen'), h('span', null, 'behalten: wischen →'))),
+        h('div', { class: 'stapel', 'data-meldung': '' }, h('div', { class: 'hinten' }), karte, h('div', { class: 'wisch-hinweis' }, h('span', null, '← wischen: löschen'), h('span', null, 'behalten: wischen →'))),
         h('div', null, h('div', { class: 'klein' }, 'Schnell zuordnen'), schnell),
         h('div', { class: 'entscheiden' },
           h('button', { class: 'rund gross', 'aria-label': 'Löschen', onclick: () => hinaus(karte, -1) }, ic('x', 28)),
@@ -998,10 +1002,10 @@
   // Karte in Wischrichtung hinausgleiten lassen, dann entscheiden (bei Knopfdruck wie beim Wischen)
   function hinaus(karte, r) {
     if (wenigBewegung() || !karte.isConnected) { entscheiden(r > 0 ? 'bleibt' : 'weg'); return; }
-    karte.style.transition = 'transform .22s ease-in, opacity .22s ease-in';
-    karte.style.transform = `translateX(${r * 110}%) rotate(${r * 8}deg)`;
-    karte.style.opacity = '0';
-    setTimeout(() => entscheiden(r > 0 ? 'bleibt' : 'weg'), 200);
+    // Ausblenden mit Token-Dauer und -Kurve (kein ease-in); entschieden wird, wenn die Bewegung wirklich fertig ist
+    const weg = karte.animate([{ transform: getComputedStyle(karte).transform === 'none' ? 'none' : getComputedStyle(karte).transform, opacity: 1 },
+      { transform: `translateX(${r * 110}%) rotate(${r * 8}deg)`, opacity: 0 }], { duration: dauer('--dauer-kurz'), easing: token('--kurve-standard'), fill: 'forwards' });
+    weg.finished.then(() => entscheiden(r > 0 ? 'bleibt' : 'weg'), () => entscheiden(r > 0 ? 'bleibt' : 'weg'));
   }
   function entscheiden(aktion) {
     const a = S.aufr;
@@ -1018,7 +1022,6 @@
     S.aufr.frisch = true;
     zeichne();
     S.aufr.frisch = false;
-    if (aktion === 'weg') toast('Gelöscht', { text: 'Rückgängig', fn: rueckgaengig });
   }
   function rueckgaengig() {
     const a = S.aufr;
