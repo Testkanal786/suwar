@@ -2,7 +2,7 @@
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
 /* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.17';
+  const VERSION = '0.1.18';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);
@@ -312,6 +312,17 @@
     if (sicht === 'aufraeumen') aufrStarten();
     zeichne();
   }
+  // Chrome und Edge melden, wenn Suwar installierbar ist – dann zeigt die Seitenleiste „App installieren“
+  let installierbar = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installierbar = e; if (NC.konto) zeichne(); });
+  window.addEventListener('appinstalled', () => { installierbar = null; if (NC.konto) zeichne(); toast('Suwar ist installiert'); });
+  async function installieren() {
+    if (!installierbar) return;
+    installierbar.prompt();
+    await installierbar.userChoice.catch(() => null);
+    installierbar = null;
+    zeichne();
+  }
   function leiste() {
     const punkte = [['galerie', 'Galerie'], ['gemeinsam', 'Gemeinsam'], ['aufraeumen', 'Aufräumen'], ['geteilt', 'Geteilt']];
     // Am Handy unten, am PC (ab 1024 px) als Seitenleiste links – dort zusätzlich Logo und Einstellungen
@@ -319,7 +330,8 @@
       h('div', { class: 'marke-pc nur-pc', 'aria-hidden': 'true' }, SuwarLogo.erstellen({ groesse: 32, schmuck: true }).el, h('span', null, 'Suwar')),
       punkte.map(([id, text]) =>
         h('button', { class: S.sicht === id ? 'an' : '', 'aria-current': S.sicht === id ? 'page' : null, onclick: () => wechseln(id) }, ic(id), text)),
-      h('button', { class: 'nur-pc einst' + (S.sicht === 'einstellungen' ? ' an' : ''), 'aria-current': S.sicht === 'einstellungen' ? 'page' : null, onclick: () => wechseln('einstellungen') }, ic('einrichtung'), 'Einstellungen'));
+      installierbar ? h('button', { class: 'nur-pc einst', onclick: installieren }, ic('laden'), 'App installieren') : null,
+      h('button', { class: 'nur-pc' + (installierbar ? '' : ' einst') + (S.sicht === 'einstellungen' ? ' an' : ''), 'aria-current': S.sicht === 'einstellungen' ? 'page' : null, onclick: () => wechseln('einstellungen') }, ic('einrichtung'), 'Einstellungen'));
   }
   function zeichne() {
     const k = NC.konto;
