@@ -2,7 +2,7 @@
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
 /* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.14';
+  const VERSION = '0.1.15';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);
@@ -103,10 +103,11 @@
      schließen; kurzes Ziehen federt zurück. Ziehen erkennt @use-gesture (lib/use-gesture.min.js), die Bewegung macht
      Motion (lib/motion.min.js) mit Dauer und Kurve aus den Tokens. */
   const kurve = (name) => (token(name).match(/[-\d.]+/g) || [0.23, 1, 0.32, 1]).map(Number);
-  function blatt(titel, inhalt, beimSchliessen) {
+  function blatt(titel, inhalt, beimSchliessen, info) {
     let zu;
     const koerper = h('div', { class: 'blatt-inhalt' }, inhalt);
     const kopf = h('div', { class: 'blatt-kopf' }, h('div', { class: 'griff' }), h('h2', null, titel),
+      info ? h('button', { class: 'rund klein info-knopf', 'aria-label': `Was ist „${titel}“?`, onclick: () => infoFenster(titel, info) }, ic('info', 20)) : null,
       h('button', { class: 'rund klein', 'aria-label': 'Schließen', onclick: () => zu() }, ic('x', 20)));
     const b = h('div', { class: 'blatt', role: 'dialog', 'aria-label': titel }, kopf, koerper);
     const el = h('div', { class: 'schleier', onclick: (e) => { if (e.target === el) zu(); } }, b);
@@ -135,6 +136,25 @@
   }
 
   // Eingabe und Rückfrage im App-Stil statt der Systemfenster prompt()/confirm()
+  // Erklärungen stehen nicht dauerhaft auf dem Bildschirm, sondern in einem kleinen Infofenster
+  // (Info-Knopf oder langes Drücken) – Regel aus DESIGN.md „Keine Erklärtexte“
+  function infoFenster(titel, text) {
+    return blatt(titel, [h('p', { class: 'info-text' }, text)]);
+  }
+  function langDruck(el, fn) {
+    let uhr = 0, lang = false;
+    el.addEventListener('pointerdown', () => { lang = false; uhr = setTimeout(() => { lang = true; fn(); }, 520); });
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(t, () => clearTimeout(uhr));
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('click', (e) => { if (lang) { e.stopImmediatePropagation(); e.preventDefault(); lang = false; } }, true);
+  }
+  // Blatt, dessen Inhalt sich nach Änderungen neu aufbaut (bauen(neu) liefert die Teile)
+  function blattLebend(titel, bauen, info) {
+    const inhalt = h('div', { class: 'blatt-teile' });
+    const neu = () => fuelle(inhalt, ...[bauen(neu)].flat(Infinity).filter(Boolean));
+    neu();
+    return blatt(titel, [inhalt], null, info);
+  }
   function eingabe(titel, { wert = '', beschriftung = 'Name', knopf = 'Speichern', leerErlaubt = false } = {}) {
     return new Promise((fertig) => {
       let ergebnis = null;
@@ -301,6 +321,7 @@
     const kopf = h('header', { class: 'kopf' },
       h('div', { class: 'kopf-zeile' },
         h('label', { class: 'suche' }, ic('suche', 20), suche, h('button', { class: 'konto-knopf', 'aria-label': 'Einstellungen', title: 'Einstellungen', onclick: () => wechseln('einstellungen') }, SuwarLogo.erstellen({ groesse: 34, schmuck: true }).el)),
+        h('button', { class: 'rund', 'aria-label': 'Personen', onclick: personenBlatt }, ic('gesicht', 20)),
         filterKnopf,
         h('button', { class: 'rund dunkel', 'aria-label': 'Fotos hinzufügen', onclick: plusBlatt }, ic('plus', 20))));
     chipsEl = h('div', { class: 'chips' });
@@ -348,18 +369,21 @@
       fuelle(rasterEl, ...teile);
       return;
     }
-    const heute = new Date().toDateString();
-    let tag = '';
+    // Ein Abschnitt je Monat (Entwurf A2): Überschrift mit Anzahl, im laufenden Jahr ohne Jahreszahl
+    const monatVon = (m) => { const d = new Date(m.datum); return `${d.getFullYear()}-${d.getMonth()}`; };
+    const anzahl = new Map();
+    for (const m of aktuelleListe) { const k = monatVon(m); anzahl.set(k, (anzahl.get(k) || 0) + 1); }
+    const diesesJahr = new Date().getFullYear();
+    let monat = '';
     let raster = null;
     const n = Math.min(S.sichtbar, aktuelleListe.length);
     for (let i = 0; i < n; i++) {
       const m = aktuelleListe[i];
-      const d = new Date(m.datum);
-      const t = d.toDateString();
-      if (t !== tag) {
-        tag = t;
-        const orte = Medien.orteVon(m);
-        teile.push(h('h2', { class: 'tag-kopf' }, h('span', null, t === heute ? 'Heute' : datumLang(m.datum)), orte.length ? h('span', null, orte[0]) : null));
+      const k = monatVon(m);
+      if (k !== monat) {
+        monat = k;
+        const d = new Date(m.datum);
+        teile.push(h('h2', { class: 'tag-kopf' }, h('span', null, Medien.MONATE[d.getMonth()] + (d.getFullYear() === diesesJahr ? '' : ` ${d.getFullYear()}`)), h('span', null, String(anzahl.get(k)))));
         raster = h('div', { class: 'raster' });
         teile.push(raster);
       }
@@ -482,6 +506,31 @@
         h('button', { class: 'knopf haupt', onclick: () => zu() }, 'Anzeigen')),
     ];
     const zu = blatt('Filter', inhalt);
+  }
+
+  /* ----- Personen: erst über den Knopf in der Galerie (Entwurf A2) ----- */
+  function personenBlatt() {
+    const z = Medien.zustand;
+    const f = S.filter;
+    const personen = z.personen.personen;
+    if (!personen.length) {
+      const zu = blatt('Personen', [h('p', { class: 'info-text' }, 'Noch keine Personen.'),
+        h('button', { class: 'knopf haupt', onclick: () => { zu(); wechseln('einstellungen'); personenVerwalten(); } }, ic('plus', 20), 'Person anlegen')]);
+      return;
+    }
+    // Je Person das neueste Foto als Bild und die Anzahl
+    const fotos = new Map(personen.map((p) => [p.id, []]));
+    for (const m of z.liste) for (const pid of z.personen.fotos[m.id] || []) if (fotos.has(pid)) fotos.get(pid).push(m);
+    const zu = blatt('Personen', [h('div', { class: 'personen-raster' }, personen.map((p) => {
+      const liste = fotos.get(p.id);
+      const an = f.personen.has(p.id);
+      const img = h('img', { alt: '', decoding: 'async' });
+      if (liste[0]) vorschauUrl(liste[0], 256).then((u) => { if (u) { img.src = u; img.classList.add('da'); } }).catch(() => {});
+      return h('button', { class: 'person' + (an ? ' an' : ''), 'aria-pressed': String(an), onclick: () => {
+        if (an) f.personen.delete(p.id); else { f.personen.clear(); f.personen.add(p.id); }
+        zu(); rasterNeu();
+      } }, h('span', { class: 'gesicht' }, img), h('span', { class: 'name' }, p.name), h('span', { class: 'zahl' }, String(liste.length)));
+    }))]);
   }
 
   /* ----- Plus: Hochladen ----- */
@@ -939,7 +988,8 @@
     const gesamt = a.warte.length;
     const m = a.warte[a.index];
     const kopf = h('header', { class: 'kopf' },
-      h('div', { class: 'kopf-zeile' }, h('h1', null, 'Aufräumen'), h('span', { class: 'klein' }, gesamt ? `${Math.min(a.index + 1, gesamt)} / ${gesamt}` : '')),
+      h('div', { class: 'kopf-zeile' }, h('h1', null, 'Aufräumen'), h('span', { class: 'klein' }, gesamt ? `${Math.min(a.index + 1, gesamt)} / ${gesamt}` : ''),
+        h('button', { class: 'rund klein', 'aria-label': 'Wie funktioniert Aufräumen?', onclick: () => infoFenster('Aufräumen', 'Foto nach links wischen löscht es, nach rechts behält es – oder die Knöpfe unten nutzen. Gelöscht wird erst nach ein paar Sekunden, bis dahin macht der mittlere Knopf es rückgängig. Gelöschtes liegt danach im Papierkorb der Nextcloud.') }, ic('info', 20))),
       h('div', { class: 'chips' }, Object.entries(MENGEN).map(([id, [text]]) => h('button', { class: 'chip' + (a.menge === id ? ' an' : ''), 'aria-pressed': String(a.menge === id), onclick: () => { a.menge = id; aufrStarten(); zeichne(); } }, text))),
       h('div', { class: 'fortschritt', role: 'progressbar', 'aria-label': 'Fortschritt', 'aria-valuemin': '0', 'aria-valuemax': String(gesamt), 'aria-valuenow': String(a.index) }, (() => { const d = h('div'); d.style.transform = `scaleX(${gesamt ? a.index / gesamt : 0})`; return d; })()));
     if (!m) {
@@ -991,7 +1041,7 @@
       h('button', { class: 'chip', onclick: () => zuordnenBlatt([m.id], zeichne) }, '+ Person'));
     return [kopf,
       h('main', { class: 'aufraeumen' },
-        h('div', { class: 'stapel', 'data-meldung': '' }, h('div', { class: 'hinten' }), karte, h('div', { class: 'wisch-hinweis' }, h('span', null, '← wischen: löschen'), h('span', null, 'behalten: wischen →'))),
+        h('div', { class: 'stapel', 'data-meldung': '' }, h('div', { class: 'hinten' }), karte),
         h('div', null, h('div', { class: 'klein' }, 'Schnell zuordnen'), schnell),
         h('div', { class: 'entscheiden' },
           h('button', { class: 'rund gross', 'aria-label': 'Löschen', onclick: () => hinaus(karte, -1) }, ic('x', 28)),
@@ -1044,98 +1094,138 @@
   // Beim Verlassen der App ausstehende Löschungen sofort ausführen
   window.addEventListener('pagehide', () => { for (const [id, t] of loeschWarte) { clearTimeout(t); const m = Medien.zustand.nachId.get(id); if (m) NC.loeschen(m.pfad).catch(() => {}); } loeschWarte.clear(); Medien.geprueftSchreiben(); });
 
-  /* ----- Einstellungen ----- */
+  /* ----- Einstellungen: eine Liste (Entwurf A1), Details im Blatt ----- */
+  function eintrag(icon, text, { zahl, onclick, info, pfeil = true, klasse = '' } = {}) {
+    const el = h('button', { class: 'eintrag ' + klasse, onclick },
+      h('span', { class: 'sym' }, ic(icon, 18)), h('span', { class: 'wachsen' }, text),
+      zahl != null ? h('span', { class: 'zahl' }, String(zahl)) : null,
+      pfeil ? h('span', { class: 'pfeil' }, ic('rechts', 16)) : null);
+    if (info) langDruck(el, () => infoFenster(text, info));
+    return el;
+  }
+  const INFO = {
+    kategorien: 'Der Bauplan liegt in /Fotos/.fotoapp/kategorien.json. Neue Kategorien erscheinen sofort in Filter und Aufräumen. Die Zuordnung steht als Nextcloud-Tag am Foto.',
+    personen: 'Namen stehen in /Fotos/.fotoapp/personen.json – nicht als Nextcloud-Tags, damit andere Benutzer sie nicht sehen. Automatische Gesichtserkennung folgt später.',
+    orte: 'Fotos mit GPS-Daten im Umkreis eines Ortes bekommen dessen Namen – für Filter und Suche. Den Ort legst du am besten fest, während du dort bist.',
+    quellen: 'Aus diesen Ordnern (mit Unterordnern) zeigt Suwar Fotos und Videos. /SofortUpload kannst du entfernen, sobald die Upload-Ziele auf /Fotos umgestellt sind.',
+    upload: 'Stellt ein, in welche Ordner die Nextcloud-App auf Handy und iPad neue Fotos hochlädt – nach /Fotos/Kamera/Jahr/Monat.',
+    neuLaden: 'Liest alle Quellordner neu aus der Nextcloud. Nötig nur, wenn Fotos fehlen, die dort schon liegen.',
+    vorschau: 'Löscht die zwischengespeicherten Vorschaubilder auf diesem Gerät. Sie werden beim Ansehen neu geladen.',
+    einrichtung: 'Legt fehlende Ordner und Dateien in /Fotos an. Vorhandenes bleibt unverändert.',
+    logo: 'Der Himmel im Logo folgt den Gebetszeiten aus der Indibat-Liste „Gebete“. Antippen spielt einen ganzen Tag ab.',
+  };
   function einstellungenSeite() {
     const z = Medien.zustand;
     const b = z.bauplan;
-    const speichern = (fn) => Medien.bauplanAendern(fn).then(zeichne).catch(fehler);
-    const neueKat = h('input', { placeholder: 'z. B. Anlass' });
-    const neueWerte = h('input', { placeholder: 'Feier, Reise, Alltag' });
-    const ortName = h('input', { placeholder: 'z. B. Zuhause' });
-    const ortRadius = h('input', { type: 'number', value: '200', min: '20', step: '10' });
-    const quelle = h('input', { placeholder: '/Ordner' });
-    const personName = h('input', { placeholder: 'Name' });
+    const logo = SuwarLogo.erstellen({ groesse: 48, schmuck: true });
+    const logoKnopf = h('button', { class: 'logo-knopf', 'aria-label': 'Einen Tag im Logo ablaufen lassen', onclick: () => logo.abspielen() }, logo.el);
+    langDruck(logoKnopf, () => infoFenster('Logo', INFO.logo));
     return [
-      h('header', { class: 'kopf' }, h('div', { class: 'kopf-zeile' }, h('button', { class: 'rund klein', 'aria-label': 'Zurück', onclick: () => wechseln('galerie') }, ic('zurueck', 22)), h('h1', null, 'Einstellungen'))),
-      h('main', { class: 'inhalt' }, h('div', { class: 'seite' },
-        himmelKarte(),
-        h('section', { class: 'karte' }, h('h2', null, 'Kategorien'),
-          h('p', null, 'Der Bauplan liegt in /Fotos/.fotoapp/kategorien.json. Neue Kategorien erscheinen sofort in Filter und Aufräum-Modus.'),
-          h('div', { class: 'liste' }, b.kategorien.map((k) => h('div', null,
-            h('div', { class: 'wachsen' }, h('b', null, k.name), h('div', { class: 'chips' }, k.werte.map((w) => h('button', { class: 'chip', 'aria-label': `${w} entfernen`, onclick: () => speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); x.werte = x.werte.filter((v) => v !== w); }) }, w, ' ✕')),
-              h('button', { class: 'chip text', onclick: async () => { const w = await eingabe(`Neuer Wert für ${k.name}`, { beschriftung: 'Wert', knopf: 'Hinzufügen' }); if (w) speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); if (!x.werte.includes(w)) x.werte.push(w); }); } }, '+ Wert'))),
-            h('button', { class: 'rund klein', 'aria-label': `Kategorie ${k.name} entfernen`, onclick: async () => { if (await rueckfrage(`Kategorie „${k.name}“ entfernen?`, 'Vorhandene Tags bleiben in der Nextcloud.', 'Entfernen')) speichern((d) => { d.kategorien = d.kategorien.filter((y) => y.id !== k.id); }); } }, ic('x', 18))))),
-          h('label', { class: 'feld' }, 'Neue Kategorie', neueKat), h('label', { class: 'feld' }, 'Werte (mit Komma getrennt)', neueWerte),
-          h('button', { class: 'knopf', onclick: () => {
-            const name = neueKat.value.trim();
-            const werte = neueWerte.value.split(',').map((s) => s.trim()).filter(Boolean);
-            if (!name || !werte.length) { toast('Name und mindestens einen Wert angeben'); return; }
-            const id = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kategorie';
-            speichern((d) => { if (!d.kategorien.some((y) => y.id === id)) d.kategorien.push({ id, name, werte, einzeln: true }); });
-          } }, 'Kategorie hinzufügen')),
-        h('section', { class: 'karte' }, h('h2', null, 'Personen'),
-          h('p', null, 'Namen stehen in /Fotos/.fotoapp/personen.json – nicht als Nextcloud-Tags, damit andere Benutzer sie nicht sehen. Automatische Gesichtserkennung folgt in Baustein 8.'),
-          h('div', { class: 'chips' }, z.personen.personen.map((p) => h('button', { class: 'chip', onclick: async () => {
-            const neu = await eingabe('Name ändern', { wert: p.name, beschriftung: 'Name (leer lassen = Person löschen)', leerErlaubt: true });
-            if (neu === null) return;
-            Medien.personenAendern((d) => { if (neu.trim()) { const x = d.personen.find((y) => y.id === p.id); if (x) x.name = neu.trim(); } else { d.personen = d.personen.filter((y) => y.id !== p.id); for (const k of Object.keys(d.fotos)) { d.fotos[k] = d.fotos[k].filter((v) => v !== p.id); if (!d.fotos[k].length) delete d.fotos[k]; } } }).then(zeichne).catch(fehler);
-          } }, p.name))),
-          h('div', { class: 'zeile' }, h('label', { class: 'feld' }, 'Neue Person', personName), h('button', { class: 'knopf', onclick: () => { const n = personName.value.trim(); if (n) Medien.personAnlegen(n).then(zeichne).catch(fehler); } }, 'Hinzufügen'))),
-        h('section', { class: 'karte' }, h('h2', null, 'Eigene Orte'),
-          h('p', null, 'Fotos mit GPS-Daten im Umkreis eines Ortes bekommen dessen Namen – für Filter und Suche. Den Ort legst du am besten fest, während du dort bist.'),
-          h('div', { class: 'liste' }, b.orte.map((o) => h('div', null, h('div', { class: 'wachsen' }, h('b', null, o.name), h('span', { class: 'klein' }, `${o.lat.toFixed(4)}, ${o.lon.toFixed(4)} · ${o.radius} m`)),
-            h('button', { class: 'rund klein', 'aria-label': `${o.name} entfernen`, onclick: () => speichern((d) => { d.orte = d.orte.filter((x) => x.name !== o.name); }) }, ic('x', 18))))),
-          h('div', { class: 'zeile' }, h('label', { class: 'feld' }, 'Name', ortName), h('label', { class: 'feld' }, 'Umkreis (m)', ortRadius)),
-          h('button', { class: 'knopf', onclick: () => {
-            const name = ortName.value.trim();
-            if (!name) { toast('Erst einen Namen eingeben'); return; }
-            if (!navigator.geolocation) { toast('Standort ist auf diesem Gerät nicht verfügbar'); return; }
-            navigator.geolocation.getCurrentPosition((p) => speichern((d) => { d.orte = d.orte.filter((x) => x.name !== name).concat({ name, lat: p.coords.latitude, lon: p.coords.longitude, radius: Math.max(20, parseInt(ortRadius.value, 10) || 200) }); }), () => toast('Standort nicht freigegeben'), { enableHighAccuracy: true, timeout: 15000 });
-          } }, ic('standort', 18), 'Aktuellen Standort speichern')),
-        h('section', { class: 'karte' }, h('h2', null, 'Quellordner'),
-          h('p', null, 'Aus diesen Ordnern (mit Unterordnern) zeigt Suwar Fotos und Videos. /SofortUpload kannst du entfernen, sobald die Upload-Ziele in der Nextcloud-App auf /Fotos umgestellt sind.'),
-          h('div', { class: 'liste' }, b.quellen.map((q) => h('div', null, h('div', { class: 'wachsen' }, h('code', null, q)), b.quellen.length > 1 ? h('button', { class: 'rund klein', 'aria-label': `${q} entfernen`, onclick: () => speichern((d) => { d.quellen = d.quellen.filter((x) => x !== q); }).then(() => Medien.vollAbgleich()) }, ic('x', 18)) : null))),
-          h('div', { class: 'zeile' }, h('label', { class: 'feld' }, 'Ordner hinzufügen', quelle), h('button', { class: 'knopf', onclick: () => {
-            let q = quelle.value.trim().replace(/\/+$/, '');
-            if (!q) return;
-            if (!q.startsWith('/')) q = '/' + q;
-            speichern((d) => { if (!d.quellen.includes(q)) d.quellen.push(q); }).then(() => Medien.vollAbgleich().catch(fehler));
-          } }, 'Hinzufügen'))),
-        h('section', { class: 'karte' }, h('h2', null, 'Upload-Ziele umstellen'),
-          h('p', null, 'Android (Nextcloud-App): Menü → Einstellungen → Automatischer Upload. Beim Ordner „Camera“ auf ⋮ → Konfigurieren → Zielordner /Fotos/Kamera, „Unterordner nach Datum“ an, „Original behalten“. Bei „Screenshots“ Zielordner /Fotos/Screenshots.'),
-          h('p', null, 'iPad (Nextcloud-App): Mehr → Einstellungen → Automatisches Hochladen → Ordner wählen: /Fotos/iPad, „Unterordner nach Datum“ an.')),
-        h('section', { class: 'karte' }, h('h2', null, 'Werkzeuge'),
-          h('div', { class: 'zeile' }, h('button', { class: 'knopf', onclick: () => Medien.vollAbgleich().then(() => toast('Alles neu geladen')).catch(fehler) }, ic('neu', 18), 'Neu laden'),
-            h('button', { class: 'knopf', onclick: async () => { await caches.delete('suwar-vorschau'); urlCache.clear(); toast('Vorschaubilder gelöscht'); } }, 'Vorschau leeren')),
-          h('button', { class: 'knopf', onclick: () => wechseln('einrichtung') }, 'Einrichtung erneut ausführen')),
-        h('section', { class: 'karte' }, h('h2', null, 'Konto'),
-          h('p', null, `${NC.konto.uid || NC.konto.user} auf ${NC.konto.server}`),
-          h('button', { class: 'knopf gefahr', onclick: async () => {
-            if (!await rueckfrage('Abmelden?', 'Zugangsdaten und Zwischenspeicher auf diesem Gerät werden gelöscht.', 'Abmelden')) return;
-            kontoSpeichern(null); NC.setze(null); Medien.zuruecksetzen(); SuwarLogo.gebeteSetzen(null);
-            try { await caches.delete('suwar-vorschau'); indexedDB.deleteDatabase('suwar'); } catch { /* egal */ }
-            location.hash = ''; location.reload();
-          } }, 'Abmelden'),
-          h('p', null, `Suwar ${VERSION} · `, h('a', { href: 'https://github.com/Testkanal786/suwar', target: '_blank', rel: 'noopener' }, 'Quelltext'))))),
+      h('header', { class: 'kopf auf-flaeche' }, h('div', { class: 'kopf-zeile' }, h('button', { class: 'rund klein', 'aria-label': 'Zurück', onclick: () => wechseln('galerie') }, ic('zurueck', 22)), h('h1', null, 'Einstellungen'))),
+      h('main', { class: 'inhalt einstellungen' }, h('div', { class: 'seite' },
+        h('div', { class: 'gruppe' }, h('div', { class: 'eintrag konto' }, logoKnopf, h('b', { class: 'wachsen' }, NC.konto.uid || NC.konto.user))),
+        h('div', { class: 'gruppe' },
+          eintrag('tag', 'Kategorien', { zahl: b.kategorien.length, onclick: kategorienBlatt, info: INFO.kategorien }),
+          eintrag('gemeinsam', 'Personen', { zahl: z.personen.personen.length, onclick: personenVerwalten, info: INFO.personen }),
+          eintrag('standort', 'Eigene Orte', { zahl: b.orte.length, onclick: orteBlatt, info: INFO.orte })),
+        h('div', { class: 'gruppe' },
+          eintrag('ordner', 'Quellordner', { zahl: b.quellen.length, onclick: quellenBlatt, info: INFO.quellen }),
+          eintrag('umstellen', 'Upload-Ziele umstellen', { onclick: uploadBlatt, info: INFO.upload })),
+        h('div', { class: 'gruppe' },
+          eintrag('neu', 'Neu laden', { pfeil: false, info: INFO.neuLaden, onclick: () => Medien.vollAbgleich().then(() => toast('Alles neu geladen')).catch(fehler) }),
+          eintrag('bild', 'Vorschau leeren', { pfeil: false, info: INFO.vorschau, onclick: async () => { await caches.delete('suwar-vorschau'); urlCache.clear(); toast('Vorschaubilder gelöscht'); } }),
+          eintrag('einrichtung', 'Einrichtung erneut ausführen', { pfeil: false, info: INFO.einrichtung, onclick: () => wechseln('einrichtung') })),
+        h('div', { class: 'gruppe' }, eintrag('abmelden', 'Abmelden', { pfeil: false, onclick: abmelden })),
+        h('p', { class: 'fuss' }, `Suwar ${VERSION} · `, h('a', { href: 'https://github.com/Testkanal786/suwar', target: '_blank', rel: 'noopener' }, 'Quelltext')))),
       leiste()];
   }
+  async function abmelden() {
+    if (!await rueckfrage('Abmelden?', `${NC.konto.uid || NC.konto.user} auf ${NC.konto.server}. Zugangsdaten und Zwischenspeicher auf diesem Gerät werden gelöscht.`, 'Abmelden')) return;
+    kontoSpeichern(null); NC.setze(null); Medien.zuruecksetzen(); SuwarLogo.gebeteSetzen(null);
+    try { await caches.delete('suwar-vorschau'); indexedDB.deleteDatabase('suwar'); } catch { /* egal */ }
+    location.hash = ''; location.reload();
+  }
+  // Nach einer Änderung im Blatt: Blatt und Seite darunter (Zahlen in der Liste) neu zeichnen
+  const bauplanSpeichern = (neu, fn) => Medien.bauplanAendern(fn).then(() => { neu(); zeichne(); }).catch(fehler);
+  const loeschKnopf = (label, onclick) => h('button', { class: 'rund klein', 'aria-label': label, onclick }, ic('x', 18));
 
-  // Lebendiges Logo: Himmel zur Tageszeit, Zeiten aus der Indibat-Liste „Gebete“ (keine eigene Rechnung)
-  function himmelKarte() {
-    const logo = SuwarLogo.erstellen({ groesse: 64, kachel: true });
-    const z = logo.zeichne();
-    const uhr = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-    const neuLaden = h('button', { class: 'knopf', onclick: async () => { neuLaden.disabled = true; await gebeteAbholen(true); zeichne(); } }, ic('neu', 18), 'Zeiten neu laden');
-    const zt = z.zeiten;
-    return h('section', { class: 'karte' },
-      h('div', { class: 'himmel-kopf' }, h('button', { class: 'himmel-logo', 'aria-label': 'Einen Tag ablaufen lassen', onclick: () => logo.abspielen() }, logo.el),
-        h('div', null, h('h2', null, 'Himmel im Logo'), h('p', null, zt ? `Jetzt: ${z.phase}` : 'Keine Gebetszeiten gefunden'))),
-      zt ? h('div', { class: 'gebetszeiten' }, [['Fajr', zt.fajr], ['Dhuhr', zt.dhuhr], ['Asr', zt.asr], ['Maghrib', zt.maghrib], ['Isha', zt.isha]]
-        .map(([n, t]) => h('div', null, h('span', null, n), h('b', null, uhr(t))))) : null,
-      h('p', null, zt
-        ? `Die Zeiten kommen aus deiner Aufgabenliste „Gebete“ in der Nextcloud – dieselben wie in Indibat.${zt.genau ? '' : ` Für heute fehlt der Eintrag, darum gelten die Zeiten vom ${zt.tag.split('-').reverse().join('.')}.`} Tippe auf das Logo, dann läuft ein ganzer Tag ab.`
-        : 'Das Logo richtet sich nach den Zeiten in deiner Aufgabenliste „Gebete“ in der Nextcloud, wie Indibat. Dort stehen für diese Tage keine Zeiten – Indibat trägt sie ein, sobald es auf dem Laptop läuft. Bis dahin zeigt das Logo den Mittagshimmel.'),
-      neuLaden);
+  function kategorienBlatt() {
+    const neueKat = h('input', { placeholder: 'z. B. Anlass' });
+    const neueWerte = h('input', { placeholder: 'Feier, Reise, Alltag' });
+    blattLebend('Kategorien', (neu) => {
+      const b = Medien.zustand.bauplan;
+      const speichern = (fn) => bauplanSpeichern(neu, fn);
+      return [
+        h('div', { class: 'liste' }, b.kategorien.map((k) => h('div', null,
+          h('div', { class: 'wachsen' }, h('b', null, k.name), h('div', { class: 'chips' }, k.werte.map((w) => h('button', { class: 'chip', 'aria-label': `${w} entfernen`, onclick: () => speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); x.werte = x.werte.filter((v) => v !== w); }) }, w, ' ✕')),
+            h('button', { class: 'chip text', onclick: async () => { const w = await eingabe(`Neuer Wert für ${k.name}`, { beschriftung: 'Wert', knopf: 'Hinzufügen' }); if (w) speichern((d) => { const x = d.kategorien.find((y) => y.id === k.id); if (!x.werte.includes(w)) x.werte.push(w); }); } }, '+ Wert'))),
+          loeschKnopf(`Kategorie ${k.name} entfernen`, async () => { if (await rueckfrage(`Kategorie „${k.name}“ entfernen?`, 'Vorhandene Tags bleiben in der Nextcloud.', 'Entfernen')) speichern((d) => { d.kategorien = d.kategorien.filter((y) => y.id !== k.id); }); })))),
+        h('label', { class: 'feld' }, 'Neue Kategorie', neueKat), h('label', { class: 'feld' }, 'Werte (mit Komma getrennt)', neueWerte),
+        h('button', { class: 'knopf', onclick: () => {
+          const name = neueKat.value.trim();
+          const werte = neueWerte.value.split(',').map((x) => x.trim()).filter(Boolean);
+          if (!name || !werte.length) { toast('Name und mindestens einen Wert angeben'); return; }
+          const id = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'kategorie';
+          neueKat.value = ''; neueWerte.value = '';
+          speichern((d) => { if (!d.kategorien.some((y) => y.id === id)) d.kategorien.push({ id, name, werte, einzeln: true }); });
+        } }, 'Kategorie hinzufügen')];
+    }, INFO.kategorien);
+  }
+  function personenVerwalten() {
+    const personName = h('input', { placeholder: 'Name' });
+    blattLebend('Personen', (neu) => {
+      const z = Medien.zustand;
+      const fertig = () => { neu(); zeichne(); };
+      return [
+        z.personen.personen.length ? h('div', { class: 'chips' }, z.personen.personen.map((p) => h('button', { class: 'chip', onclick: async () => {
+          const name = await eingabe('Name ändern', { wert: p.name, beschriftung: 'Name (leer lassen = Person löschen)', leerErlaubt: true });
+          if (name === null) return;
+          Medien.personenAendern((d) => { if (name.trim()) { const x = d.personen.find((y) => y.id === p.id); if (x) x.name = name.trim(); } else { d.personen = d.personen.filter((y) => y.id !== p.id); for (const k of Object.keys(d.fotos)) { d.fotos[k] = d.fotos[k].filter((v) => v !== p.id); if (!d.fotos[k].length) delete d.fotos[k]; } } }).then(fertig).catch(fehler);
+        } }, p.name))) : null,
+        h('div', { class: 'zeile' }, h('label', { class: 'feld' }, 'Neue Person', personName), h('button', { class: 'knopf', onclick: () => { const n = personName.value.trim(); if (n) { personName.value = ''; Medien.personAnlegen(n).then(fertig).catch(fehler); } } }, 'Hinzufügen'))];
+    }, INFO.personen);
+  }
+  function orteBlatt() {
+    const ortName = h('input', { placeholder: 'z. B. Zuhause' });
+    const ortRadius = h('input', { type: 'number', value: '200', min: '20', step: '10' });
+    blattLebend('Eigene Orte', (neu) => {
+      const b = Medien.zustand.bauplan;
+      const speichern = (fn) => bauplanSpeichern(neu, fn);
+      return [
+        b.orte.length ? h('div', { class: 'liste' }, b.orte.map((o) => h('div', null, h('div', { class: 'wachsen' }, h('b', null, o.name), h('span', { class: 'klein' }, `${o.lat.toFixed(4)}, ${o.lon.toFixed(4)} · ${o.radius} m`)),
+          loeschKnopf(`${o.name} entfernen`, () => speichern((d) => { d.orte = d.orte.filter((x) => x.name !== o.name); }))))) : null,
+        h('div', { class: 'zeile' }, h('label', { class: 'feld' }, 'Name', ortName), h('label', { class: 'feld' }, 'Umkreis (m)', ortRadius)),
+        h('button', { class: 'knopf', onclick: () => {
+          const name = ortName.value.trim();
+          if (!name) { toast('Erst einen Namen eingeben'); return; }
+          if (!navigator.geolocation) { toast('Standort ist auf diesem Gerät nicht verfügbar'); return; }
+          navigator.geolocation.getCurrentPosition((p) => { ortName.value = ''; speichern((d) => { d.orte = d.orte.filter((x) => x.name !== name).concat({ name, lat: p.coords.latitude, lon: p.coords.longitude, radius: Math.max(20, parseInt(ortRadius.value, 10) || 200) }); }); }, () => toast('Standort nicht freigegeben'), { enableHighAccuracy: true, timeout: 15000 });
+        } }, ic('standort', 18), 'Aktuellen Standort speichern')];
+    }, INFO.orte);
+  }
+  function quellenBlatt() {
+    const quelle = h('input', { placeholder: '/Ordner' });
+    blattLebend('Quellordner', (neu) => {
+      const b = Medien.zustand.bauplan;
+      const speichern = (fn) => bauplanSpeichern(neu, fn);
+      return [
+        h('div', { class: 'liste' }, b.quellen.map((q) => h('div', null, h('div', { class: 'wachsen' }, h('code', null, q)),
+          b.quellen.length > 1 ? loeschKnopf(`${q} entfernen`, () => speichern((d) => { d.quellen = d.quellen.filter((x) => x !== q); }).then(() => Medien.vollAbgleich())) : null))),
+        h('div', { class: 'zeile' }, h('label', { class: 'feld' }, 'Ordner hinzufügen', quelle), h('button', { class: 'knopf', onclick: () => {
+          let q = quelle.value.trim().replace(/\/+$/, '');
+          if (!q) return;
+          if (!q.startsWith('/')) q = '/' + q;
+          quelle.value = '';
+          speichern((d) => { if (!d.quellen.includes(q)) d.quellen.push(q); }).then(() => Medien.vollAbgleich().catch(fehler));
+        } }, 'Hinzufügen'))];
+    }, INFO.quellen);
+  }
+  function uploadBlatt() {
+    blatt('Upload-Ziele umstellen', [
+      h('h3', null, 'Android'),
+      h('p', null, 'Nextcloud-App: Menü → Einstellungen → Automatischer Upload. Beim Ordner „Camera“ auf ⋮ → Konfigurieren → Zielordner /Fotos/Kamera, „Unterordner nach Datum“ an, „Original behalten“. Bei „Screenshots“ Zielordner /Fotos/Screenshots.'),
+      h('h3', null, 'iPad'),
+      h('p', null, 'Nextcloud-App: Mehr → Einstellungen → Automatisches Hochladen → Ordner wählen: /Fotos/iPad, „Unterordner nach Datum“ an.')], null, INFO.upload);
   }
 
   // Gebetszeiten aus der Liste „Gebete“ holen (beim Start, dann alle 6 Stunden bzw. beim Zurückkehren in die App)

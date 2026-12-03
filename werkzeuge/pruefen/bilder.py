@@ -97,6 +97,13 @@ try:
             seite.get_by_role('button', name='Einstellungen').click()
             seite.wait_for_timeout(600)
             bild(seite, f'{thema}-7-einstellungen')
+            seite.locator('.eintrag', has_text='Kategorien').click(); seite.wait_for_timeout(600)
+            bild(seite, f'{thema}-8-blatt-kategorien')
+            seite.locator('.blatt').get_by_role('button', name='Schließen').click(); seite.wait_for_timeout(500)
+            seite.get_by_role('link', name='Galerie').or_(seite.get_by_role('button', name='Galerie')).first.click(); seite.wait_for_timeout(500)
+            seite.get_by_role('button', name='Personen', exact=True).click(); seite.wait_for_timeout(600)
+            bild(seite, f'{thema}-9-blatt-personen')
+            seite.locator('.blatt').get_by_role('button', name='Schließen').click(); seite.wait_for_timeout(500)
             if thema == 'hell':
                 seite.get_by_role('link', name='Galerie').or_(seite.get_by_role('button', name='Galerie')).first.click()
                 seite.wait_for_timeout(500)

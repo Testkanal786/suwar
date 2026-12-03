@@ -2,6 +2,11 @@
 // Symbole aus Lucide (ISC-Lizenz, lib/lizenzen/lucide.txt) – ein Satz, gleiche Strichstärke. Nur die benötigten.
 // Quelle: lucide-static 1.84.0. Name in Suwar → Lucide-Name steht in KARTE.
 window.SuwarSymbole = {
+ "gesicht": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M8 14s1.5 2 4 2 4-2 4-2\" /> <path d=\"M9 9h.01\" /> <path d=\"M15 9h.01\" />",
+ "einrichtung": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />",
+ "umstellen": "<path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" />",
+ "abmelden": "<path d=\"m16 17 5-5-5-5\" /> <path d=\"M21 12H9\" /> <path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\" />",
+ "werkzeug": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\" />",
  "suche": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />",
  "filter": "<path d=\"M10 5H3\" /> <path d=\"M12 19H3\" /> <path d=\"M14 3v4\" /> <path d=\"M16 17v4\" /> <path d=\"M21 12h-9\" /> <path d=\"M21 19h-5\" /> <path d=\"M21 5h-7\" /> <path d=\"M8 10v4\" /> <path d=\"M8 12H3\" />",
  "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />",
@@ -31,4 +36,4 @@ window.SuwarSymbole = {
  "person": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" /> <line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\" /> <line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\" />",
  "bild": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" /> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />"
 };
-window.SuwarSymbole.KARTE = {"suche": "search", "filter": "sliders-horizontal", "plus": "plus", "galerie": "layout-grid", "gemeinsam": "users", "aufraeumen": "sparkles", "geteilt": "link", "x": "x", "haken": "check", "zurueck": "arrow-left", "rueckgaengig": "undo-2", "laden": "download", "hoch": "upload", "abspielen": "play", "tag": "tag", "papierkorb": "trash-2", "info": "info", "kamera": "camera", "teilen": "share", "kopieren": "copy", "ordner": "folder", "schloss": "lock", "standort": "map-pin", "neu": "refresh-cw", "links": "chevron-left", "rechts": "chevron-right", "person": "user-plus", "bild": "image"};
+window.SuwarSymbole.KARTE = {"suche": "search", "filter": "sliders-horizontal", "plus": "plus", "galerie": "layout-grid", "gemeinsam": "users", "aufraeumen": "sparkles", "geteilt": "link", "x": "x", "haken": "check", "zurueck": "arrow-left", "rueckgaengig": "undo-2", "laden": "download", "hoch": "upload", "abspielen": "play", "tag": "tag", "papierkorb": "trash-2", "info": "info", "kamera": "camera", "teilen": "share", "kopieren": "copy", "ordner": "folder", "schloss": "lock", "standort": "map-pin", "neu": "refresh-cw", "links": "chevron-left", "rechts": "chevron-right", "person": "user-plus", "bild": "image", "gesicht": "scan-face", "einrichtung": "settings", "umstellen": "arrow-right-left", "abmelden": "log-out", "werkzeug": "wrench"};

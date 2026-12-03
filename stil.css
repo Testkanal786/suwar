@@ -57,15 +57,32 @@ h1, h2 { text-wrap: balance; }
 .rund.klein { width: 48px; height: 48px; background: transparent; }
 .rund:disabled { opacity: .4; }
 .konto-knopf { width: 48px; height: 48px; margin-right: -8px; padding: 0; border-radius: var(--radius); border: none; background: none; flex: none; display: grid; place-items: center; }
-.konto-knopf svg, .himmel-logo svg { display: block; }
-.himmel-kopf { display: flex; align-items: center; gap: 16px; }
-.himmel-kopf p { margin: 4px 0 0; }
-.gebetszeiten { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.gebetszeiten div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: var(--radius); background: var(--flaeche); }
-/* --leise erreicht auf --flaeche nur 4,48 : 1 – kleine Schrift auf Flächen deshalb in --text */
-.gebetszeiten span { font-size: 12px; font-weight: 500; color: var(--text); }
-.gebetszeiten b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.himmel-logo { border: none; background: none; padding: 0; border-radius: var(--radius); flex: none; }
+.konto-knopf svg, .logo-knopf svg { display: block; }
+/* Einstellungen (Entwurf A1): Gruppen auf --flaeche, Zeilen auf --grund */
+.kopf.auf-flaeche, .inhalt.einstellungen { background: var(--flaeche); }
+.inhalt.einstellungen { min-height: 100vh; }
+.gruppe { border-radius: var(--radius); overflow: hidden; background: var(--grund); }
+.eintrag { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 0 16px; border: none; background: var(--grund); color: var(--text); font-size: 15px; text-align: left; transition: background-color var(--dauer-sofort) var(--kurve-standard); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.eintrag + .eintrag { border-top: 1px solid var(--linie); }
+.eintrag:active { background: var(--flaeche); }
+.eintrag.konto { min-height: 64px; font-size: 17px; }
+.eintrag.konto:active { background: var(--grund); }
+.eintrag .sym { width: 32px; height: 32px; border-radius: var(--radius); background: color-mix(in srgb, var(--akzent) 14%, var(--grund)); color: var(--akzent); display: flex; align-items: center; justify-content: center; flex: none; }
+.eintrag .wachsen { flex: 1; min-width: 0; }
+.eintrag .zahl, .eintrag .pfeil { color: var(--leise); display: flex; }
+.logo-knopf { border: none; background: none; padding: 0; border-radius: var(--radius); flex: none; display: grid; place-items: center; }
+.fuss { margin: 0; text-align: center; font-size: 12px; color: var(--text); }
+.info-text { margin: 0; font-size: 15px; line-height: 1.55; }
+.blatt-teile { display: flex; flex-direction: column; gap: 16px; }
+.personen-raster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
+.person { border: none; background: none; padding: 0; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; min-width: 0; }
+.person .gesicht { width: 100%; aspect-ratio: 1; border-radius: var(--radius); background: var(--flaeche); overflow: hidden; display: block; transition: transform var(--dauer-sofort) var(--kurve-standard); }
+.person:active .gesicht { transform: scale(.96); }
+.person .gesicht img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--dauer-kurz) var(--kurve-standard); }
+.person .gesicht img.da { opacity: 1; }
+.person.an .gesicht { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.person .name { font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person .zahl { font-size: 12px; color: var(--leise); }
 .zaehler { position: absolute; right: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius); background: var(--akzent); color: var(--auf-akzent); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; align-items: center; }
 .chips::-webkit-scrollbar { display: none; }
@@ -202,15 +219,14 @@ code { background: var(--flaeche); padding: 0 4px; border-radius: var(--radius);
 /* Aufräum-Modus */
 .aufraeumen { flex: 1; display: flex; flex-direction: column; padding: 8px 16px calc(64px + 16px + var(--sicher-unten)); gap: 16px; max-width: 560px; width: 100%; margin: 0 auto; }
 .stapel { position: relative; flex: 1; min-height: 300px; }
-.stapel .hinten { position: absolute; left: 16px; right: 16px; top: 16px; bottom: 48px; border-radius: var(--radius); background: var(--flaeche); }
-.foto-karte { position: absolute; inset: 0 0 40px; border-radius: var(--radius); background: var(--grund); border: 1px solid var(--linie); display: flex; flex-direction: column; overflow: hidden; touch-action: none; user-select: none; transition: transform var(--dauer-mittel) var(--kurve-standard), opacity var(--dauer-mittel) var(--kurve-standard); }
+.stapel .hinten { position: absolute; left: 16px; right: 16px; top: 16px; bottom: 0; border-radius: var(--radius); background: var(--flaeche); }
+.foto-karte { position: absolute; inset: 0 0 8px; border-radius: var(--radius); background: var(--grund); border: 1px solid var(--linie); display: flex; flex-direction: column; overflow: hidden; touch-action: none; user-select: none; transition: transform var(--dauer-mittel) var(--kurve-standard), opacity var(--dauer-mittel) var(--kurve-standard); }
 .foto-karte .bild { flex: 1; min-height: 0; background: var(--flaeche); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .foto-karte .bild img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .foto-karte .unter { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 16px; font-size: 13px; color: var(--leise); }
 .foto-karte .stempel { position: absolute; top: 16px; padding: 4px 16px; border-radius: var(--radius); font-weight: 600; font-size: 17px; border: 2px solid; opacity: 0; background: var(--grund); }
 .stempel.weg { right: 16px; color: var(--text); }
 .stempel.bleibt { left: 16px; color: var(--akzent); }
-.wisch-hinweis { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: space-between; font-size: 13px; color: var(--leise); padding: 0 4px; }
 .entscheiden { display: flex; justify-content: center; align-items: center; gap: 24px; }
 .entscheiden .gross { width: 64px; height: 64px; }
 .entscheiden .gross:last-child { background: var(--akzent); color: var(--auf-akzent); }

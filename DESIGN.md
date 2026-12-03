@@ -90,12 +90,23 @@ Bilder springen nie: erst unscharf in voller Größe, dann nachschärfen.
 - **Hell und dunkel** angesehen
 - Prüfstand ohne neue Funde, Bilder und Filmstreifen tatsächlich angesehen
 
-## 9. Bibliotheken
+## 9. Texte und Aufbau
+
+- **Keine Erklärtexte auf dem Bildschirm.** Nur Text mit echter Information. Erklärungen stehen in einem Infofenster:
+  Info-Knopf (Lucide „info“) im Kopf eines Blatts oder einer Seite, oder langes Drücken auf eine Zeile.
+- **Einstellungen sind eine Liste** (Entwurf A1): Gruppen auf `--flaeche`, Zeilen auf `--grund` mit Symbolfeld
+  (Akzent 14 %), Anzahl und Pfeil. Details öffnen sich im Blatt, nicht auf der Seite.
+- **Galerie** (Entwurf A2): Suchfeld oben, Monatsüberschriften mit Anzahl. Personen erscheinen nur über den
+  Personen-Knopf (Lucide „scan-face“), nicht dauerhaft in der Galerie.
+- **Meldungen verdecken nie Bedienelemente.** Hat eine Seite unten eine Knopfreihe, markiert sie mit `data-meldung`
+  einen freien Platz. Für Aktionen mit sichtbarem Rückgängig-Knopf gibt es keine Meldung.
+
+## 10. Bibliotheken
 
 Standardverhalten kommt aus Bibliotheken in `lib/` (PhotoSwipe, @use-gesture, Motion, Fuse.js) und Symbole nur aus Lucide (`js/symbole.js`).
 Ihr Aussehen wird über die Tokens angepasst (z. B. `--pswp-bg: var(--grund)`), nie mit eigenen Werten.
 
-## 10. Prüfstand
+## 11. Prüfstand
 
 ```sh
 node werkzeuge/pruefen/css-pruefen.js     # Farben, Abstände, Radius, Schrift, Verläufe/Schatten, Bewegung gegen tokens.json
