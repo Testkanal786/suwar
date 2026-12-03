@@ -2,7 +2,7 @@
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
 /* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.16';
+  const VERSION = '0.1.17';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);
@@ -1144,7 +1144,8 @@
     return [
       h('header', { class: 'kopf auf-flaeche' }, h('div', { class: 'kopf-zeile' }, h('button', { class: 'rund klein nur-handy', 'aria-label': 'Zurück', onclick: () => wechseln('galerie') }, ic('zurueck', 22)), h('h1', null, 'Einstellungen'))),
       h('main', { class: 'inhalt einstellungen' }, h('div', { class: 'seite' },
-        h('div', { class: 'gruppe' }, h('div', { class: 'eintrag konto' }, logoKnopf, h('b', { class: 'wachsen' }, NC.konto.uid || NC.konto.user))),
+        h('div', { class: 'gruppe' }, h('div', { class: 'eintrag konto' }, logoKnopf, h('b', { class: 'wachsen' }, NC.konto.uid || NC.konto.user),
+          h('a', { class: 'rund klein', href: NC.konto.server, target: '_blank', rel: 'noopener', 'aria-label': 'Nextcloud im Browser öffnen', title: NC.konto.server }, ic('extern', 20)))),
         h('div', { class: 'gruppe' },
           eintrag('tag', 'Kategorien', { zahl: b.kategorien.length, onclick: kategorienBlatt, info: INFO.kategorien }),
           eintrag('gemeinsam', 'Personen', { zahl: z.personen.personen.length, onclick: personenVerwalten, info: INFO.personen }),
