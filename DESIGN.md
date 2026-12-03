@@ -98,6 +98,9 @@ Bilder springen nie: erst unscharf in voller Größe, dann nachschärfen.
   (Akzent 14 %), Anzahl und Pfeil. Details öffnen sich im Blatt, nicht auf der Seite.
 - **Galerie** (Entwurf A2): Suchfeld oben, Monatsüberschriften mit Anzahl. Personen erscheinen nur über den
   Personen-Knopf (Lucide „scan-face“), nicht dauerhaft in der Galerie.
+- **PC (ab 1024 px):** Hauptmenü als Seitenleiste links (`--leiste-breite`), oben Logo und „Suwar“, unten
+  Einstellungen; Logo im Suchfeld und Zurück-Knopf der Einstellungen entfallen dort. Mauszeiger-Rückmeldung nur bei
+  `(hover: hover) and (pointer: fine)`. Fotos aus dem Explorer in die Galerie ziehen lädt sie hoch.
 - **Meldungen verdecken nie Bedienelemente.** Hat eine Seite unten eine Knopfreihe, markiert sie mit `data-meldung`
   einen freien Platz. Für Aktionen mit sichtbarem Rückgängig-Knopf gibt es keine Meldung.
 

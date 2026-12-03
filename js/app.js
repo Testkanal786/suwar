@@ -2,7 +2,7 @@
 // Suwar – Oberfläche. Galerie, Großansicht, Aufräumen, Teilen, Hochladen, Einstellungen.
 /* global NC, Medien, SuwarStandort, SuwarLogo, SuwarSymbole, PhotoSwipe, UseGesture, Motion, Fuse */
 (() => {
-  const VERSION = '0.1.15';
+  const VERSION = '0.1.16';
   const app = document.getElementById('app');
   const pad = (n) => String(n).padStart(2, '0');
   const istAndroid = /Android/i.test(navigator.userAgent);
@@ -251,6 +251,23 @@
     const d = r[0];
     return { id: d.id, pfad, mime: d.typ, groesse: d.groesse, geaendert: d.geaendert, aufnahme: 0, etag: d.etag, favorit: false, vorschau: true, gps: null };
   }
+  // PC: Fotos und Videos aus dem Explorer in die Galerie ziehen lädt sie hoch (wie „+“)
+  let ablageTiefe = 0, ablage = null;
+  const ziehtDateien = (e) => S.sicht === 'galerie' && NC.konto && [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', (e) => {
+    if (!ziehtDateien(e)) return;
+    e.preventDefault();
+    if (ablageTiefe++ === 0) { ablage = h('div', { class: 'ablage', 'aria-hidden': 'true' }, h('div', null, ic('hoch', 32), h('span', null, 'Zum Hochladen loslassen'))); document.body.append(ablage); }
+  });
+  document.addEventListener('dragover', (e) => { if (ziehtDateien(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  const ablageWeg = () => { ablageTiefe = 0; if (ablage) { wegAnimieren(ablage); ablage = null; } };
+  document.addEventListener('dragleave', (e) => { if (ablage && --ablageTiefe <= 0) ablageWeg(); e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!ziehtDateien(e)) return;
+    e.preventDefault(); ablageWeg();
+    const dateien = [...e.dataTransfer.files].filter((d) => /^(image|video)\//.test(d.type));
+    if (dateien.length) dateienHochladen(dateien); else toast('Nur Fotos und Videos');
+  });
   async function dateienHochladen(dateien, zielOrdner) {
     const liste = [...dateien].filter((f) => f && f.size);
     if (!liste.length) return;
@@ -297,8 +314,12 @@
   }
   function leiste() {
     const punkte = [['galerie', 'Galerie'], ['gemeinsam', 'Gemeinsam'], ['aufraeumen', 'Aufräumen'], ['geteilt', 'Geteilt']];
-    return h('nav', { class: 'leiste', 'aria-label': 'Hauptmenü' }, punkte.map(([id, text]) =>
-      h('button', { class: S.sicht === id ? 'an' : '', 'aria-current': S.sicht === id ? 'page' : null, onclick: () => wechseln(id) }, ic(id), text)));
+    // Am Handy unten, am PC (ab 1024 px) als Seitenleiste links – dort zusätzlich Logo und Einstellungen
+    return h('nav', { class: 'leiste', 'aria-label': 'Hauptmenü' },
+      h('div', { class: 'marke-pc nur-pc', 'aria-hidden': 'true' }, SuwarLogo.erstellen({ groesse: 32, schmuck: true }).el, h('span', null, 'Suwar')),
+      punkte.map(([id, text]) =>
+        h('button', { class: S.sicht === id ? 'an' : '', 'aria-current': S.sicht === id ? 'page' : null, onclick: () => wechseln(id) }, ic(id), text)),
+      h('button', { class: 'nur-pc einst' + (S.sicht === 'einstellungen' ? ' an' : ''), 'aria-current': S.sicht === 'einstellungen' ? 'page' : null, onclick: () => wechseln('einstellungen') }, ic('einrichtung'), 'Einstellungen'));
   }
   function zeichne() {
     const k = NC.konto;
@@ -1121,7 +1142,7 @@
     const logoKnopf = h('button', { class: 'logo-knopf', 'aria-label': 'Einen Tag im Logo ablaufen lassen', onclick: () => logo.abspielen() }, logo.el);
     langDruck(logoKnopf, () => infoFenster('Logo', INFO.logo));
     return [
-      h('header', { class: 'kopf auf-flaeche' }, h('div', { class: 'kopf-zeile' }, h('button', { class: 'rund klein', 'aria-label': 'Zurück', onclick: () => wechseln('galerie') }, ic('zurueck', 22)), h('h1', null, 'Einstellungen'))),
+      h('header', { class: 'kopf auf-flaeche' }, h('div', { class: 'kopf-zeile' }, h('button', { class: 'rund klein nur-handy', 'aria-label': 'Zurück', onclick: () => wechseln('galerie') }, ic('zurueck', 22)), h('h1', null, 'Einstellungen'))),
       h('main', { class: 'inhalt einstellungen' }, h('div', { class: 'seite' },
         h('div', { class: 'gruppe' }, h('div', { class: 'eintrag konto' }, logoKnopf, h('b', { class: 'wachsen' }, NC.konto.uid || NC.konto.user))),
         h('div', { class: 'gruppe' },

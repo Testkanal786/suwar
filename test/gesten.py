@@ -179,6 +179,34 @@ try:
         expect(seite.locator('.blatt')).to_have_count(0, timeout=3000)
         ctx.close()
 
+        schritt('PC 1440 × 900: Seitenleiste, Überlauf, Barrierefreiheit, Fotos hineinziehen lädt hoch')
+        for schema in ('light', 'dark'):
+            ctx = b.new_context(viewport={'width': 1440, 'height': 900}, color_scheme=schema, bypass_csp=True)
+            seite = ctx.new_page()
+            seite.on('pageerror', lambda e: fehler.append(str(e)))
+            anmelden(seite)
+            nav = seite.locator('nav.leiste').bounding_box()
+            assert nav['x'] == 0 and nav['width'] == 240 and nav['height'] == 900, f'Seitenleiste: {nav}'
+            assert seite.locator('.suche .konto-knopf').is_hidden()
+            ueberlauf(seite, f'PC Galerie {schema}'); axe(seite, f'PC Galerie {schema}')
+            seite.locator('nav.leiste').get_by_role('button', name='Einstellungen').click(); seite.wait_for_timeout(500)
+            ueberlauf(seite, f'PC Einstellungen {schema}'); axe(seite, f'PC Einstellungen {schema}')
+            seite.locator('nav.leiste').get_by_role('button', name='Aufräumen').click(); seite.wait_for_timeout(600)
+            ueberlauf(seite, f'PC Aufräumen {schema}'); axe(seite, f'PC Aufräumen {schema}')
+            if schema == 'light':
+                seite.locator('nav.leiste').get_by_role('button', name='Galerie').click(); seite.wait_for_timeout(500)
+                vorher = seite.locator('.kachel').count()
+                seite.evaluate('''() => {
+                  const dt = new DataTransfer();
+                  const b64 = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+                  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+                  dt.items.add(new File([bytes], 'abgelegt.jpg', { type: 'image/jpeg' }));
+                  for (const t of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
+                }''')
+                expect(seite.locator('.toast')).to_contain_text('Hochgeladen', timeout=10000)
+                expect(seite.locator('.ablage')).to_have_count(0, timeout=3000)
+            ctx.close()
+
         schritt('Laptop: Strg + Mausrad ändert die Kachelgröße')
         ctx = b.new_context(viewport={'width': 1280, 'height': 800})
         seite = ctx.new_page()
